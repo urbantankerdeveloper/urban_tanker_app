@@ -1261,7 +1261,12 @@ class _Header extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(gradient: colors.heroGradient),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpace.xl, 88, AppSpace.xl, 64),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          AppSpace.trackingHeaderTop,
+          AppSpace.xl,
+          AppSpace.trackingHeaderBottom,
+        ),
         child: Align(
           alignment: AlignmentDirectional.bottomStart,
           child: Column(

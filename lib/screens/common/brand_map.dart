@@ -37,8 +37,8 @@ class BrandMap extends StatelessWidget {
           markers: [
             Marker(
               point: center,
-              width: 44,
-              height: 44,
+              width: AppSize.compactMapPin,
+              height: AppSize.compactMapPin,
               child: BrandPin(color: colors.primary, foreground: colors.onHero),
             ),
           ],
@@ -70,16 +70,10 @@ class BrandPin extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        border: Border.all(color: foreground, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.4),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: foreground, width: AppSize.mapPinBorder),
+        boxShadow: context.colors.shadowSoft,
       ),
-      child: Icon(icon, color: foreground, size: 22),
+      child: Icon(icon, color: foreground, size: AppSize.mapPinIcon),
     );
   }
 }

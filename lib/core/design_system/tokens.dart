@@ -12,6 +12,11 @@ abstract final class AppSpace {
 
   /// Horizontal page gutter.
   static const gutter = 20.0;
+  static const zero = 0.0;
+
+  static const trackingHeaderTop = 88.0;
+  static const trackingHeaderBottom = 64.0;
+  static const floatingNoticeTop = 96.0;
 }
 
 /// Corner radii. Use the border getters for `BorderRadius` values.
@@ -41,8 +46,25 @@ abstract final class AppSize {
   static const stateIcon = 48.0;
   static const progressIndicator = 24.0;
   static const progressBarHeight = 3.0;
+  static const smallIcon = 14.0;
+  static const sectionIcon = 40.0;
+  static const mapPin = 48.0;
+  static const compactMapPin = 44.0;
+  static const mapVehicleMarker = 72.0;
+  static const mapVehicleCanvas = 96;
+  static const mapVehicleRadius = 44.0;
+  static const mapVehicleStroke = 5.0;
+  static const mapVehicleGlyph = 48.0;
+  static const mapPinBorder = 2.0;
+  static const mapPinIcon = 22.0;
+  static const mapAccuracyStroke = 2;
   static const activeOrderMapHeight = 144.0;
   static const incomingOrderTimer = 132.0;
   static const incomingOrderTimerStroke = 8.0;
   static const reportChartHeight = 120.0;
+}
+
+abstract final class AppOpacity {
+  static const mapAccuracyFill = 0.12;
+  static const mapAccuracyStroke = 0.55;
 }

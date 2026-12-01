@@ -2,9 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/design_system/design_system.dart';
+
 String formatLastUpdated(DateTime lastUpdated, {DateTime? now}) {
-  final elapsedSeconds =
-      (now ?? DateTime.now()).difference(lastUpdated).inSeconds;
+  final elapsedSeconds = (now ?? DateTime.now())
+      .difference(lastUpdated)
+      .inSeconds;
   if (elapsedSeconds < 5) return 'Updated just now';
   if (elapsedSeconds < 60) return 'Updated ${elapsedSeconds}s ago';
 
@@ -62,26 +65,26 @@ class _LastUpdatedLabelState extends State<LastUpdatedLabel> {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.94),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: AppRadius.pillBorder,
           border: Border.all(
             color: Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.md,
+            vertical: AppSpace.xs,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.update,
-                size: 14,
+                size: AppSize.smallIcon,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+              const SizedBox(width: AppSpace.sm),
+              Text(label, style: Theme.of(context).textTheme.labelSmall),
             ],
           ),
         ),

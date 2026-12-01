@@ -413,7 +413,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         : Icons.sms_outlined,
                     color:
                         controller.phoneOtpChannel == PhoneOtpChannel.whatsapp
-                        ? const Color(0xFF25D366)
+                        ? colors.success.fg
                         : colors.primary,
                   ),
                   const SizedBox(width: AppSpace.sm),

@@ -4,7 +4,7 @@ abstract final class AuthFeatureFlags {
   ///
   static const richUi = bool.fromEnvironment(
     'RICH_UI_ENABLED',
-    defaultValue: true,
+    defaultValue: bool.fromEnvironment('NEW_UI_ENABLED', defaultValue: true),
   );
 
   /// Source-compatible alias for existing role and workflow gates.

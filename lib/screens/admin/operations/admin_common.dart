@@ -69,7 +69,12 @@ Future<T?> showDetailSheet<T>(
       context,
       builder: (sheetContext) => SingleChildScrollView(
         padding:
-            const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
+            const EdgeInsets.fromLTRB(
+              AppSpace.xl,
+              AppSpace.zero,
+              AppSpace.xl,
+              AppSpace.xl,
+            ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

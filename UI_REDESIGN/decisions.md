@@ -3,7 +3,8 @@
 - `RICH_UI_ENABLED` is the single visual feature flag, exposed in code as
   `AuthFeatureFlags.richUi`. Its default remains enabled. `newUiEnabled` is a
   source-compatible alias so existing workflow and navigation gates do not
-  change behavior.
+  change behavior. Existing build configurations that set
+  `NEW_UI_ENABLED=false` continue to work when `RICH_UI_ENABLED` is unset.
 - Rich UI uses the existing Urban Tanker teal palette, logo assets, and local
   Manrope font. No new package or third-party visual asset is introduced.
 - Cards and navigation surfaces are solid and theme-aware. Backdrop blur is

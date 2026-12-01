@@ -63,10 +63,11 @@ class _DocumentSheet extends ConsumerStatefulWidget {
 
 class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
   late final TextEditingController _type = TextEditingController(
-    text: (widget.record?['document_type'] ??
-            widget.record?['documentType'] ??
-            '')
-        .toString(),
+    text:
+        (widget.record?['document_type'] ??
+                widget.record?['documentType'] ??
+                '')
+            .toString(),
   );
   late final TextEditingController _objectKey = TextEditingController(
     text: (widget.record?['object_key'] ?? widget.record?['objectKey'] ?? '')
@@ -173,9 +174,7 @@ class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
       if (_selectedFile != null) {
         final bytes = _selectedFileBytes;
         if (bytes == null) {
-          throw const FormatException(
-            'Could not read the selected document.',
-          );
+          throw const FormatException('Could not read the selected document.');
         }
         path = await api.uploadVendorFile(
           fileName: _selectedFile!.name,
@@ -223,8 +222,12 @@ class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
     final colors = context.colors;
     final theme = Theme.of(context);
     return Padding(
-      padding:
-          const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        AppSpace.zero,
+        AppSpace.xl,
+        AppSpace.xl,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -273,8 +276,9 @@ class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
                 Expanded(
                   child: SecondaryButton(
                     label: 'Cancel',
-                    onPressed:
-                        _saving ? null : () => Navigator.pop(context, false),
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
                   ),
                 ),
                 const SizedBox(width: AppSpace.md),
@@ -294,14 +298,14 @@ class _DocumentSheetState extends ConsumerState<_DocumentSheet> {
   }
 }
 
-String _vendorDocumentContentType(String? extension) =>
-    switch (extension?.toLowerCase()) {
-      'pdf' => 'application/pdf',
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'png' => 'image/png',
-      'webp' => 'image/webp',
-      'doc' => 'application/msword',
-      'docx' =>
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      _ => throw const FormatException('This file type is not supported.'),
-    };
+String _vendorDocumentContentType(String? extension) => switch (extension
+    ?.toLowerCase()) {
+  'pdf' => 'application/pdf',
+  'jpg' || 'jpeg' => 'image/jpeg',
+  'png' => 'image/png',
+  'webp' => 'image/webp',
+  'doc' => 'application/msword',
+  'docx' =>
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  _ => throw const FormatException('This file type is not supported.'),
+};

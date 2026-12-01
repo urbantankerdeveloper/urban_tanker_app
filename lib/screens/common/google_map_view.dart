@@ -58,7 +58,7 @@ class _GoogleMapViewState extends State<GoogleMapView>
     _displayedVehicle = widget.vehicle;
     _positionController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: AppMotion.vehicleLocation,
     )..addListener(_updateAnimatedPosition);
     _creationTimer = Timer(_creationTimeout, () {
       if (!_mapReady) {
@@ -69,7 +69,16 @@ class _GoogleMapViewState extends State<GoogleMapView>
         widget.resolver.markUnavailable();
       }
     });
-    unawaited(_loadVehicleIcon());
+  }
+
+  var _vehicleIconLoadStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_vehicleIconLoadStarted) return;
+    _vehicleIconLoadStarted = true;
+    unawaited(_loadVehicleIcon(context.colors));
   }
 
   @override
@@ -111,13 +120,14 @@ class _GoogleMapViewState extends State<GoogleMapView>
     super.dispose();
   }
 
-  Future<void> _loadVehicleIcon() async {
+  Future<void> _loadVehicleIcon(AppColors colors) async {
     try {
-      final icon = await _createVehicleIcon();
+      final icon = await _createVehicleIcon(colors);
       if (mounted) setState(() => _vehicleIcon = icon);
     } on Exception catch (error, stackTrace) {
       debugPrint(
-          'Could not create the vehicle map marker: $error\n$stackTrace');
+        'Could not create the vehicle map marker: $error\n$stackTrace',
+      );
       if (mounted) {
         setState(() {
           _vehicleIcon = google.BitmapDescriptor.defaultMarkerWithHue(
@@ -128,30 +138,30 @@ class _GoogleMapViewState extends State<GoogleMapView>
     }
   }
 
-  Future<google.BitmapDescriptor> _createVehicleIcon() async {
-    const size = 96;
+  Future<google.BitmapDescriptor> _createVehicleIcon(AppColors colors) async {
+    const size = AppSize.mapVehicleCanvas;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
     final center = const Offset(size / 2, size / 2);
     canvas.drawCircle(
       center,
-      44,
-      Paint()..color = const Color(0xFF0D7770),
+      AppSize.mapVehicleRadius,
+      Paint()..color = colors.primary,
     );
     canvas.drawCircle(
       center,
-      44,
+      AppSize.mapVehicleRadius,
       Paint()
-        ..color = Colors.white
+        ..color = colors.onHero
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5,
+        ..strokeWidth = AppSize.mapVehicleStroke,
     );
     final painter = TextPainter(
       text: TextSpan(
         text: String.fromCharCode(Icons.local_shipping.codePoint),
         style: TextStyle(
-          color: Colors.white,
-          fontSize: 48,
+          color: colors.onHero,
+          fontSize: AppSize.mapVehicleGlyph,
           fontFamily: Icons.local_shipping.fontFamily,
           package: Icons.local_shipping.fontPackage,
         ),
@@ -160,10 +170,7 @@ class _GoogleMapViewState extends State<GoogleMapView>
     )..layout();
     painter.paint(
       canvas,
-      Offset(
-        center.dx - painter.width / 2,
-        center.dy - painter.height / 2,
-      ),
+      Offset(center.dx - painter.width / 2, center.dy - painter.height / 2),
     );
     final image = await recorder.endRecording().toImage(size, size);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -223,9 +230,7 @@ class _GoogleMapViewState extends State<GoogleMapView>
           southwest: google.LatLng(minLatitude, minLongitude),
           northeast: google.LatLng(maxLatitude, maxLongitude),
         );
-        await _animateCamera(
-          google.CameraUpdate.newLatLngBounds(bounds, 64),
-        );
+        await _animateCamera(google.CameraUpdate.newLatLngBounds(bounds, 64));
       } else {
         final point = vehicle ?? destination ?? widget.initialCenter;
         await _animateCamera(
@@ -306,7 +311,8 @@ class _GoogleMapViewState extends State<GoogleMapView>
         google.Marker(
           markerId: const google.MarkerId('vehicle'),
           position: _toGoogle(vehicle),
-          icon: _vehicleIcon ??
+          icon:
+              _vehicleIcon ??
               google.BitmapDescriptor.defaultMarkerWithHue(
                 google.BitmapDescriptor.hueOrange,
               ),
@@ -340,9 +346,13 @@ class _GoogleMapViewState extends State<GoogleMapView>
           circleId: const google.CircleId('vehicle-accuracy'),
           center: _toGoogle(vehicle),
           radius: accuracy.clamp(1, 2000).toDouble(),
-          fillColor: const Color(0x1F0D7770),
-          strokeColor: const Color(0x8C0D7770),
-          strokeWidth: 2,
+          fillColor: context.colors.primary.withValues(
+            alpha: AppOpacity.mapAccuracyFill,
+          ),
+          strokeColor: context.colors.primary.withValues(
+            alpha: AppOpacity.mapAccuracyStroke,
+          ),
+          strokeWidth: AppSize.mapAccuracyStroke,
         ),
       );
     }
@@ -361,9 +371,8 @@ class _GoogleMapViewState extends State<GoogleMapView>
           onCameraIdle: _onCameraIdle,
           onTap: widget.onTap == null
               ? null
-              : (point) => widget.onTap!(
-                    osm.LatLng(point.latitude, point.longitude),
-                  ),
+              : (point) =>
+                    widget.onTap!(osm.LatLng(point.latitude, point.longitude)),
           zoomControlsEnabled: false,
           myLocationButtonEnabled: false,
           compassEnabled: true,
@@ -396,5 +405,5 @@ google.LatLng _toGoogle(osm.LatLng point) =>
 bool _samePoint(osm.LatLng? first, osm.LatLng? second) => first == null
     ? second == null
     : second != null &&
-        first.latitude == second.latitude &&
-        first.longitude == second.longitude;
+          first.latitude == second.latitude &&
+          first.longitude == second.longitude;

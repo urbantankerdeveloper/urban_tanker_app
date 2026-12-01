@@ -33,9 +33,9 @@ Future<PhoneVerificationResult?> showPhoneVerifyDialog(
   final message = refreshed
       ? 'Phone number verified.'
       : 'Phone verified. Your profile could not refresh; please try again.';
-  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-    SnackBar(content: Text(message)),
-  );
+  ScaffoldMessenger.maybeOf(
+    context,
+  )?.showSnackBar(SnackBar(content: Text(message)));
   if (!refreshed && requireProfileRefresh) {
     throw StateError('Your profile could not refresh. Please try again.');
   }
@@ -281,7 +281,10 @@ class _PhoneVerifyDialogState extends State<PhoneVerifyDialog> {
     return PopScope(
       canPop: _canPop,
       child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.gutter,
+          vertical: AppSpace.xxl,
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
           child: SingleChildScrollView(
@@ -323,8 +326,8 @@ class _PhoneVerifyDialogState extends State<PhoneVerifyDialog> {
                   FilledButton(
                     onPressed:
                         _busy || _lockoutSeconds > 0 || _phone.length != 10
-                            ? null
-                            : _sendCode,
+                        ? null
+                        : _sendCode,
                     child: _busy
                         ? const SizedBox.square(
                             dimension: 20,
@@ -340,7 +343,7 @@ class _PhoneVerifyDialogState extends State<PhoneVerifyDialog> {
                             ? Icons.sms_outlined
                             : Icons.chat_rounded,
                         color: _channel == PhoneOtpChannel.whatsapp
-                            ? const Color(0xFF25D366)
+                            ? colors.success.fg
                             : colors.primary,
                       ),
                       const SizedBox(width: AppSpace.sm),
@@ -372,7 +375,8 @@ class _PhoneVerifyDialogState extends State<PhoneVerifyDialog> {
                   ),
                   const SizedBox(height: AppSpace.md),
                   FilledButton(
-                    onPressed: _busy ||
+                    onPressed:
+                        _busy ||
                             _lockoutSeconds > 0 ||
                             _expiresSeconds == 0 ||
                             _codeController.text.length != 6
@@ -391,15 +395,16 @@ class _PhoneVerifyDialogState extends State<PhoneVerifyDialog> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       TextButton(
-                        onPressed:
-                            _busy || _lockoutSeconds > 0 ? null : _changeNumber,
+                        onPressed: _busy || _lockoutSeconds > 0
+                            ? null
+                            : _changeNumber,
                         child: const Text('Change number'),
                       ),
                       TextButton(
                         onPressed:
                             _busy || _resendSeconds > 0 || _lockoutSeconds > 0
-                                ? null
-                                : _sendCode,
+                            ? null
+                            : _sendCode,
                         child: Text(
                           _resendSeconds > 0
                               ? 'Resend in $_resendSeconds s'

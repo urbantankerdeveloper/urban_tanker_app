@@ -118,16 +118,16 @@ class _AdminPartnerReviewScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.fact_check_outlined,
-                size: 40,
-                color: Colors.white,
+                size: AppSize.sectionIcon,
+                color: context.colors.onHero,
               ),
               const SizedBox(height: AppSpace.md),
               Text(
                 widget.application.title,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
+                  color: context.colors.onHero,
                 ),
               ),
               const SizedBox(height: AppSpace.sm),

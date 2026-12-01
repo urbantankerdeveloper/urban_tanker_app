@@ -382,7 +382,12 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
       key: _formKey,
       child: Padding(
         padding:
-            const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
+            const EdgeInsets.fromLTRB(
+              AppSpace.xl,
+              AppSpace.zero,
+              AppSpace.xl,
+              AppSpace.xl,
+            ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

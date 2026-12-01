@@ -104,18 +104,18 @@ class _OsmMapViewState extends State<OsmMapView> {
                     if (widget.destination case final destination?)
                       Marker(
                         point: destination,
-                        width: 48,
-                        height: 48,
+                        width: AppSize.mapPin,
+                        height: AppSize.mapPin,
                         child: BrandPin(
-                          color: const Color(0xFF2D5FC4),
+                          color: colors.primary,
                           foreground: colors.onHero,
                         ),
                       ),
                     if (vehicle case final point?)
                       Marker(
                         point: point,
-                        width: 72,
-                        height: 72,
+                        width: AppSize.mapVehicleMarker,
+                        height: AppSize.mapVehicleMarker,
                         child: const _VehicleMarker(),
                       ),
                   ],
@@ -156,7 +156,7 @@ class _VehicleMarkerState extends State<_VehicleMarker>
     with SingleTickerProviderStateMixin {
   late final AnimationController _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1800),
+    duration: AppMotion.mapPulse,
   );
 
   @override
@@ -189,8 +189,9 @@ class _VehicleMarkerState extends State<_VehicleMarker>
               height: 30 + 40 * _pulse.value,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color:
-                    colors.primary.withValues(alpha: 0.35 * (1 - _pulse.value)),
+                color: colors.primary.withValues(
+                  alpha: 0.35 * (1 - _pulse.value),
+                ),
               ),
             ),
           ),

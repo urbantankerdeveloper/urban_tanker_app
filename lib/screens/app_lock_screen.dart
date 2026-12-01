@@ -171,7 +171,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
     final busy = _checking || _authenticating;
     final onHero = colors.onHero;
     return Scaffold(
-      // Transparent, so the blurred overlay shows the app underneath.
+      // Transparent, so the branded overlay covers the app underneath.
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [

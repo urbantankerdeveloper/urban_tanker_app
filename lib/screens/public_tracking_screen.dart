@@ -155,7 +155,9 @@ class _PublicTrackingScreenState extends State<PublicTrackingScreen>
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 96),
+                  padding: const EdgeInsets.only(
+                    top: AppSpace.floatingNoticeTop,
+                  ),
                   child: _RefreshFailedPill(onRetry: _refresh),
                 ),
               ),

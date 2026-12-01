@@ -11,6 +11,8 @@ abstract final class AppMotion {
   static const fast = Duration(milliseconds: 150);
   static const base = Duration(milliseconds: 250);
   static const slow = Duration(milliseconds: 400);
+  static const vehicleLocation = Duration(milliseconds: 1100);
+  static const mapPulse = Duration(milliseconds: 1800);
 
   static const curve = Curves.easeOutCubic;
   static const emphasized = Curves.easeInOutCubicEmphasized;

@@ -299,7 +299,7 @@ class _BookingPhoneVerificationDialogState
                     ? Icons.chat_outlined
                     : Icons.sms_outlined,
                 color: _channel == PhoneOtpChannel.whatsapp
-                    ? const Color(0xFF25D366)
+                    ? context.colors.success.fg
                     : context.colors.primary,
               ),
               const SizedBox(width: AppSpace.sm),
