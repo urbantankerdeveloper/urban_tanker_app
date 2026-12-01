@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 import 'theme.dart' as legacy;
 import 'tokens.dart';
+import 'typography.dart';
 
 abstract final class NewUiTokens {
   static const primary = Color(0xFF007C91);
@@ -64,16 +64,19 @@ ThemeData buildNewUiDarkTheme() => _buildNewUiTheme(Brightness.dark);
 ThemeData _buildNewUiTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final base = dark ? legacy.buildDarkTheme() : legacy.buildLightTheme();
-  final background =
-      dark ? NewUiTokens.darkBackground : NewUiTokens.lightBackground;
+  final background = dark
+      ? NewUiTokens.darkBackground
+      : NewUiTokens.lightBackground;
   final surface = dark ? NewUiTokens.darkSurface : NewUiTokens.lightSurface;
   final ink = dark ? NewUiTokens.darkText : NewUiTokens.lightText;
   final muted = dark ? NewUiTokens.darkMuted : NewUiTokens.lightMuted;
   final border = dark ? NewUiTokens.darkBorder : NewUiTokens.lightBorder;
-  final inputBorder =
-      dark ? NewUiTokens.darkInputBorder : NewUiTokens.inputBorder;
-  final softPrimary =
-      dark ? NewUiTokens.darkSoftPrimary : NewUiTokens.lightSoftPrimary;
+  final inputBorder = dark
+      ? NewUiTokens.darkInputBorder
+      : NewUiTokens.inputBorder;
+  final softPrimary = dark
+      ? NewUiTokens.darkSoftPrimary
+      : NewUiTokens.lightSoftPrimary;
   final success = dark ? NewUiTokens.darkSuccess : NewUiTokens.lightSuccess;
   final warning = dark ? NewUiTokens.darkWarning : NewUiTokens.lightWarning;
   final error = dark ? NewUiTokens.darkError : NewUiTokens.lightError;
@@ -82,11 +85,7 @@ ThemeData _buildNewUiTheme(Brightness brightness) {
     bg: softPrimary,
     border: dark ? const Color(0xFF1F5A66) : const Color(0xFF9ADBE5),
   );
-  final neutral = AppTone(
-    fg: muted,
-    bg: surface,
-    border: border,
-  );
+  final neutral = AppTone(fg: muted, bg: surface, border: border);
   final appColors = (dark ? AppColors.dark : AppColors.light).copyWith(
     primary: NewUiTokens.primary,
     primaryDeep: dark ? NewUiTokens.primaryLight : NewUiTokens.primaryDeep,
@@ -130,18 +129,18 @@ ThemeData _buildNewUiTheme(Brightness brightness) {
         ? const []
         : const [
             BoxShadow(
-              color: Color(0x120F1B2D),
-              blurRadius: 20,
-              offset: Offset(0, 6),
+              color: Color(0x0C0F1B2D),
+              blurRadius: 12,
+              offset: Offset(0, 4),
             ),
           ],
     shadowLifted: dark
         ? const []
         : const [
             BoxShadow(
-              color: Color(0x1F0F1B2D),
-              blurRadius: 28,
-              offset: Offset(0, 12),
+              color: Color(0x120F1B2D),
+              blurRadius: 16,
+              offset: Offset(0, 6),
             ),
           ],
   );
@@ -157,52 +156,17 @@ ThemeData _buildNewUiTheme(Brightness brightness) {
     error: error.fg,
     onError: dark ? NewUiTokens.darkBackground : NewUiTokens.onHero,
   );
-  final extensions = base.extensions.values
-      .where((extension) => extension is! AppColors)
-      .toList()
-    ..add(appColors);
+  final extensions =
+      base.extensions.values
+          .where((extension) => extension is! AppColors)
+          .toList()
+        ..add(appColors);
 
   return base.copyWith(
     colorScheme: colorScheme,
     scaffoldBackgroundColor: background,
     extensions: extensions,
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme).copyWith(
-      headlineMedium: GoogleFonts.plusJakartaSans(
-        fontSize: 24,
-        fontWeight: FontWeight.w800,
-        height: 1.2,
-        color: ink,
-      ),
-      titleLarge: GoogleFonts.plusJakartaSans(
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-        height: 1.25,
-        color: ink,
-      ),
-      titleMedium: GoogleFonts.plusJakartaSans(
-        fontSize: 17,
-        fontWeight: FontWeight.w700,
-        height: 1.3,
-        color: ink,
-      ),
-      bodyLarge: GoogleFonts.plusJakartaSans(
-        fontSize: 15,
-        fontWeight: FontWeight.w400,
-        height: 1.45,
-        color: ink,
-      ),
-      bodyMedium: GoogleFonts.plusJakartaSans(
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
-        height: 1.4,
-        color: muted,
-      ),
-      labelLarge: GoogleFonts.plusJakartaSans(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: ink,
-      ),
-    ),
+    textTheme: buildAppTextTheme(base.textTheme, ink: ink, muted: muted),
     appBarTheme: AppBarTheme(
       backgroundColor: background,
       foregroundColor: ink,
@@ -254,12 +218,10 @@ ThemeData _buildNewUiTheme(Brightness brightness) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor:
-            dark ? NewUiTokens.primaryLight : NewUiTokens.primaryDeep,
-        minimumSize: const Size(
-          AppSize.minTouchTarget,
-          AppSize.minTouchTarget,
-        ),
+        foregroundColor: dark
+            ? NewUiTokens.primaryLight
+            : NewUiTokens.primaryDeep,
+        minimumSize: const Size(AppSize.minTouchTarget, AppSize.minTouchTarget),
       ),
     ),
   );

@@ -109,11 +109,10 @@ class _BlobPainter extends CustomPainter {
       canvas.drawRect(
         shape,
         Paint()
-          ..shader = ui.Gradient.radial(
-            blob.center,
-            blob.radius,
-            [blob.color, blob.color.withValues(alpha: 0)],
-          ),
+          ..shader = ui.Gradient.radial(blob.center, blob.radius, [
+            blob.color,
+            blob.color.withValues(alpha: 0),
+          ]),
       );
     }
   }
@@ -123,8 +122,8 @@ class _BlobPainter extends CustomPainter {
       oldDelegate.progress != progress || oldDelegate.colors != colors;
 }
 
-/// Frosted, branded cover for the lock screen. It blurs whatever sits beneath
-/// it and tints it with the hero gradient.
+/// Branded cover for the lock screen. It uses a solid gradient to avoid
+/// expensive backdrop sampling on mobile devices.
 class BlurredBrandOverlay extends StatelessWidget {
   const BlurredBrandOverlay({super.key});
 
@@ -133,22 +132,15 @@ class BlurredBrandOverlay extends StatelessWidget {
     final colors = context.colors;
     final gradient = colors.heroGradient;
     return Positioned.fill(
-      child: RepaintBoundary(
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    for (final color in gradient.colors)
-                      color.withValues(alpha: 0.92),
-                  ],
-                  begin: gradient.begin,
-                  end: gradient.end,
-                ),
-              ),
-            ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [
+              for (final color in gradient.colors)
+                color.withValues(alpha: 0.96),
+            ],
+            begin: gradient.begin,
+            end: gradient.end,
           ),
         ),
       ),

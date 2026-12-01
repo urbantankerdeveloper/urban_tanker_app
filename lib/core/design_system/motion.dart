@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
+import '../../app/auth_feature_flags.dart';
+
 /// Motion tokens and helpers. Every animation should go through this class so
 /// reduced motion (system "remove animations") is honored in one place.
 abstract final class AppMotion {
@@ -19,11 +21,12 @@ abstract final class AppMotion {
 
   /// True when the system asks for reduced motion.
   static bool reduced(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+      !AuthFeatureFlags.richUi ||
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
   /// [d] normally; near-zero when reduced motion is on.
   static Duration duration(BuildContext context, Duration d) =>
-      reduced(context) ? const Duration(milliseconds: 1) : d;
+      reduced(context) ? Duration.zero : d;
 
   /// Entrance delay for the item at [index], capped at [maxStaggerItems].
   static Duration stagger(int index) =>

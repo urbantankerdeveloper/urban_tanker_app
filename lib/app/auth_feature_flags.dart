@@ -1,11 +1,14 @@
 /// Switches for auth features that depend on backend endpoints.
 abstract final class AuthFeatureFlags {
-  /// Enables the phased visual redesign by default. Set to false to use the
-  /// legacy interface with `--dart-define=NEW_UI_ENABLED=false`.
-  static const newUiEnabled = bool.fromEnvironment(
-    'NEW_UI_ENABLED',
+  /// Enables the shared business dashboard visuals and motion.
+  ///
+  static const richUi = bool.fromEnvironment(
+    'RICH_UI_ENABLED',
     defaultValue: true,
   );
+
+  /// Source-compatible alias for existing role and workflow gates.
+  static const newUiEnabled = richUi;
 
   /// Shows Platform diagnostics in admin Settings by default.
   /// Configure with `--dart-define=SHOW_PLATFORM_DIAGNOSTICS=false`.

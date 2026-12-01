@@ -33,9 +33,7 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final appLinks = AppLinks();
-    unawaited(
-      appLinks.getInitialLink().then(_handleLink).catchError((_) {}),
-    );
+    unawaited(appLinks.getInitialLink().then(_handleLink).catchError((_) {}));
     _linkSubscription = appLinks.uriLinkStream.listen(
       _handleLink,
       onError: (_) {},
@@ -95,19 +93,29 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp>
           : buildDarkTheme(),
       themeMode: controller.themeMode,
       // The lock sits above the Navigator so that pushed routes are covered too.
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          ConnectivityBanner(
-            child: child ?? const SizedBox.shrink(),
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final disableAnimations =
+            !AuthFeatureFlags.richUi || media.disableAnimations;
+        return MediaQuery(
+          data: media.copyWith(disableAnimations: disableAnimations),
+          child: TickerMode(
+            enabled: !disableAnimations,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                ConnectivityBanner(child: child ?? const SizedBox.shrink()),
+                if (controller.sessionLocked)
+                  AppLockScreen(controller: controller),
+              ],
+            ),
           ),
-          if (controller.sessionLocked) AppLockScreen(controller: controller),
-        ],
-      ),
+        );
+      },
       home: controller.isSignedIn
           ? controller.requiresSelfie
-              ? SelfieCaptureScreen(controller: controller)
-              : HomeShell(controller: controller)
+                ? SelfieCaptureScreen(controller: controller)
+                : HomeShell(controller: controller)
           : AuthScreen(controller: controller),
     );
   }

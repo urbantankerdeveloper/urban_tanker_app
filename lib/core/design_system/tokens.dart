@@ -18,7 +18,7 @@ abstract final class AppSpace {
 abstract final class AppRadius {
   static const chip = 10.0;
   static const input = 14.0;
-  static const card = 20.0;
+  static const card = 16.0;
   static const sheet = 28.0;
   static const pill = 999.0;
 

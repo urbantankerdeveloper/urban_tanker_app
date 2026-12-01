@@ -29,8 +29,9 @@ Widget _host(
 }
 
 void main() {
-  testWidgets('core widgets render in light and dark at 1.3x text scale',
-      (tester) async {
+  testWidgets('core widgets render in light and dark at 1.3x text scale', (
+    tester,
+  ) async {
     final widgets = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -70,24 +71,18 @@ void main() {
       ],
     );
     for (final theme in [buildLightTheme(), buildDarkTheme()]) {
-      await tester.pumpWidget(
-        _host(widgets, theme: theme, textScale: 1.3),
-      );
+      await tester.pumpWidget(_host(widgets, theme: theme, textScale: 1.3));
       await tester.pump();
       expect(tester.takeException(), isNull);
     }
   });
 
-  testWidgets('reduced motion removes shimmer and Lottie loops',
-      (tester) async {
+  testWidgets('reduced motion removes shimmer and Lottie loops', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host(
-        const Column(
-          children: [
-            SkeletonBox(height: 40),
-            LoadingState(),
-          ],
-        ),
+        const Column(children: [SkeletonBox(height: 40), LoadingState()]),
         disableAnimations: true,
       ),
     );
@@ -97,33 +92,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('glass compatibility surface stays solid', (tester) async {
+    await tester.pumpWidget(
+      _host(const GlassCard(child: Text('Solid surface'))),
+    );
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.text('Solid surface'), findsOneWidget);
+  });
+
   testWidgets('shimmer runs when motion is allowed', (tester) async {
     await tester.pumpWidget(_host(const SkeletonBox(height: 40)));
     expect(find.byType(Shimmer), findsOneWidget);
   });
 
-  testWidgets('PulsingLogoBadge renders and pulses only when motion is allowed',
-      (tester) async {
-    await tester.pumpWidget(_host(const PulsingLogoBadge()));
-    expect(find.byType(PulsingLogoBadge), findsOneWidget);
-    expect(find.byType(Image), findsOneWidget);
-    expect(tester.hasRunningAnimations, isTrue);
-    await tester.pumpWidget(const SizedBox());
-  });
+  testWidgets(
+    'PulsingLogoBadge renders and pulses only when motion is allowed',
+    (tester) async {
+      await tester.pumpWidget(_host(const PulsingLogoBadge()));
+      expect(find.byType(PulsingLogoBadge), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
-  testWidgets('PulsingLogoBadge skips the repeating glow under reduced motion',
-      (tester) async {
-    await tester.pumpWidget(
-      _host(const PulsingLogoBadge(), disableAnimations: true),
-    );
-    expect(find.byType(PulsingLogoBadge), findsOneWidget);
-    expect(tester.hasRunningAnimations, isFalse);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'PulsingLogoBadge skips the repeating glow under reduced motion',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(const PulsingLogoBadge(), disableAnimations: true),
+      );
+      expect(find.byType(PulsingLogoBadge), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('LottieOrIcon shows its fallback under reduced motion',
-      (tester) async {
+  testWidgets('LottieOrIcon shows its fallback under reduced motion', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host(
         const LottieOrIcon(
@@ -152,8 +161,9 @@ void main() {
     expect(picked, 1);
   });
 
-  testWidgets('SegmentedTabs selects the next segment on left swipe',
-      (tester) async {
+  testWidgets('SegmentedTabs selects the next segment on left swipe', (
+    tester,
+  ) async {
     int? picked;
     await tester.pumpWidget(
       _host(
@@ -169,8 +179,9 @@ void main() {
     expect(picked, 1);
   });
 
-  testWidgets('SwipeNavigationArea dispatches left and right swipes',
-      (tester) async {
+  testWidgets('SwipeNavigationArea dispatches left and right swipes', (
+    tester,
+  ) async {
     var left = 0;
     var right = 0;
     await tester.pumpWidget(
@@ -197,8 +208,9 @@ void main() {
     expect(right, 1);
   });
 
-  testWidgets('SwipeNavigationArea falls back to its parent at tab edges',
-      (tester) async {
+  testWidgets('SwipeNavigationArea falls back to its parent at tab edges', (
+    tester,
+  ) async {
     var parent = 0;
     await tester.pumpWidget(
       MaterialApp(
@@ -227,8 +239,9 @@ void main() {
     expect(parent, 1);
   });
 
-  testWidgets('slide-to-confirm activates after the drag reaches the end',
-      (tester) async {
+  testWidgets('slide-to-confirm activates after the drag reaches the end', (
+    tester,
+  ) async {
     var confirmed = false;
     await tester.pumpWidget(
       _host(
@@ -243,7 +256,9 @@ void main() {
     );
 
     await tester.drag(
-        find.byKey(const Key('slide-to-confirm')), const Offset(8, 0));
+      find.byKey(const Key('slide-to-confirm')),
+      const Offset(8, 0),
+    );
     await tester.pumpAndSettle();
     expect(confirmed, isFalse);
 
@@ -255,8 +270,9 @@ void main() {
     expect(confirmed, isTrue);
   });
 
-  testWidgets('showAppSnack shows the message with its variant icon',
-      (tester) async {
+  testWidgets('showAppSnack shows the message with its variant icon', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host(
         Builder(
@@ -293,11 +309,10 @@ void main() {
     expect(completed, '123456');
   });
 
-  testWidgets('debug gallery renders every widget without exceptions',
-      (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: const DesignSystemGallery()),
-    );
+  testWidgets('debug gallery renders every widget without exceptions', (
+    tester,
+  ) async {
+    await tester.pumpWidget(MaterialApp(home: const DesignSystemGallery()));
     // Shimmer and progress indicators loop, so do not wait for them to settle.
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.takeException(), isNull);

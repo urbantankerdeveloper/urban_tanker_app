@@ -14,10 +14,10 @@ class AppTone {
   final Color border;
 
   AppTone lerp(AppTone other, double t) => AppTone(
-        fg: Color.lerp(fg, other.fg, t)!,
-        bg: Color.lerp(bg, other.bg, t)!,
-        border: Color.lerp(border, other.border, t)!,
-      );
+    fg: Color.lerp(fg, other.fg, t)!,
+    bg: Color.lerp(bg, other.bg, t)!,
+    border: Color.lerp(border, other.border, t)!,
+  );
 }
 
 /// Theme-aware design colors. Read with `context.colors`.
@@ -104,19 +104,15 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Maps a backend booking status to its tone. Unknown statuses are neutral.
   AppTone statusTone(String status) => switch (status) {
-        'pending' || 'pending_vendor' => statusPending,
-        'accepted' || 'vendor_accepted' => statusAccepted,
-        'assigned' || 'vendor_assigned' => statusAssigned,
-        'in_transit' ||
-        'on_the_way' ||
-        'en_route' ||
-        'arrived' =>
-          statusOnTheWay,
-        'delivered' || 'completed' => statusDelivered,
-        'cancelled' || 'canceled' => statusCancelled,
-        'rejected' => statusRejected,
-        _ => neutral,
-      };
+    'pending' || 'pending_vendor' => statusPending,
+    'accepted' || 'vendor_accepted' => statusAccepted,
+    'assigned' || 'vendor_assigned' => statusAssigned,
+    'in_transit' || 'on_the_way' || 'en_route' || 'arrived' => statusOnTheWay,
+    'delivered' || 'completed' => statusDelivered,
+    'cancelled' || 'canceled' => statusCancelled,
+    'rejected' => statusRejected,
+    _ => neutral,
+  };
 
   static const light = AppColors(
     brightness: Brightness.light,
@@ -178,18 +174,10 @@ class AppColors extends ThemeExtension<AppColors> {
     glassBorder: AppPalette.hairline,
     scrim: Color(0x66001A1F),
     shadowSoft: [
-      BoxShadow(
-        color: Color(0x1F007C91),
-        blurRadius: 24,
-        offset: Offset(0, 8),
-      ),
+      BoxShadow(color: Color(0x0C007C91), blurRadius: 12, offset: Offset(0, 4)),
     ],
     shadowLifted: [
-      BoxShadow(
-        color: Color(0x33007C91),
-        blurRadius: 36,
-        offset: Offset(0, 16),
-      ),
+      BoxShadow(color: Color(0x12007C91), blurRadius: 16, offset: Offset(0, 6)),
     ],
   );
 
@@ -343,41 +331,40 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? scrim,
     List<BoxShadow>? shadowSoft,
     List<BoxShadow>? shadowLifted,
-  }) =>
-      AppColors(
-        brightness: brightness ?? this.brightness,
-        primary: primary ?? this.primary,
-        primaryDeep: primaryDeep ?? this.primaryDeep,
-        ink: ink ?? this.ink,
-        scaffold: scaffold ?? this.scaffold,
-        surface: surface ?? this.surface,
-        hairline: hairline ?? this.hairline,
-        mint: mint ?? this.mint,
-        amber: amber ?? this.amber,
-        onHero: onHero ?? this.onHero,
-        success: success ?? this.success,
-        warning: warning ?? this.warning,
-        danger: danger ?? this.danger,
-        info: info ?? this.info,
-        neutral: neutral ?? this.neutral,
-        statusPending: statusPending ?? this.statusPending,
-        statusAccepted: statusAccepted ?? this.statusAccepted,
-        statusAssigned: statusAssigned ?? this.statusAssigned,
-        statusOnTheWay: statusOnTheWay ?? this.statusOnTheWay,
-        statusDelivered: statusDelivered ?? this.statusDelivered,
-        statusCancelled: statusCancelled ?? this.statusCancelled,
-        statusRejected: statusRejected ?? this.statusRejected,
-        brandGradient: brandGradient ?? this.brandGradient,
-        heroGradient: heroGradient ?? this.heroGradient,
-        softSurfaceGradient: softSurfaceGradient ?? this.softSurfaceGradient,
-        successGradient: successGradient ?? this.successGradient,
-        warningGradient: warningGradient ?? this.warningGradient,
-        glassFill: glassFill ?? this.glassFill,
-        glassBorder: glassBorder ?? this.glassBorder,
-        scrim: scrim ?? this.scrim,
-        shadowSoft: shadowSoft ?? this.shadowSoft,
-        shadowLifted: shadowLifted ?? this.shadowLifted,
-      );
+  }) => AppColors(
+    brightness: brightness ?? this.brightness,
+    primary: primary ?? this.primary,
+    primaryDeep: primaryDeep ?? this.primaryDeep,
+    ink: ink ?? this.ink,
+    scaffold: scaffold ?? this.scaffold,
+    surface: surface ?? this.surface,
+    hairline: hairline ?? this.hairline,
+    mint: mint ?? this.mint,
+    amber: amber ?? this.amber,
+    onHero: onHero ?? this.onHero,
+    success: success ?? this.success,
+    warning: warning ?? this.warning,
+    danger: danger ?? this.danger,
+    info: info ?? this.info,
+    neutral: neutral ?? this.neutral,
+    statusPending: statusPending ?? this.statusPending,
+    statusAccepted: statusAccepted ?? this.statusAccepted,
+    statusAssigned: statusAssigned ?? this.statusAssigned,
+    statusOnTheWay: statusOnTheWay ?? this.statusOnTheWay,
+    statusDelivered: statusDelivered ?? this.statusDelivered,
+    statusCancelled: statusCancelled ?? this.statusCancelled,
+    statusRejected: statusRejected ?? this.statusRejected,
+    brandGradient: brandGradient ?? this.brandGradient,
+    heroGradient: heroGradient ?? this.heroGradient,
+    softSurfaceGradient: softSurfaceGradient ?? this.softSurfaceGradient,
+    successGradient: successGradient ?? this.successGradient,
+    warningGradient: warningGradient ?? this.warningGradient,
+    glassFill: glassFill ?? this.glassFill,
+    glassBorder: glassBorder ?? this.glassBorder,
+    scrim: scrim ?? this.scrim,
+    shadowSoft: shadowSoft ?? this.shadowSoft,
+    shadowLifted: shadowLifted ?? this.shadowLifted,
+  );
 
   @override
   AppColors lerp(ThemeExtension<AppColors>? other, double t) {
@@ -405,18 +392,27 @@ class AppColors extends ThemeExtension<AppColors> {
       statusDelivered: statusDelivered.lerp(other.statusDelivered, t),
       statusCancelled: statusCancelled.lerp(other.statusCancelled, t),
       statusRejected: statusRejected.lerp(other.statusRejected, t),
-      brandGradient:
-          LinearGradient.lerp(brandGradient, other.brandGradient, t)!,
+      brandGradient: LinearGradient.lerp(
+        brandGradient,
+        other.brandGradient,
+        t,
+      )!,
       heroGradient: LinearGradient.lerp(heroGradient, other.heroGradient, t)!,
       softSurfaceGradient: LinearGradient.lerp(
         softSurfaceGradient,
         other.softSurfaceGradient,
         t,
       )!,
-      successGradient:
-          LinearGradient.lerp(successGradient, other.successGradient, t)!,
-      warningGradient:
-          LinearGradient.lerp(warningGradient, other.warningGradient, t)!,
+      successGradient: LinearGradient.lerp(
+        successGradient,
+        other.successGradient,
+        t,
+      )!,
+      warningGradient: LinearGradient.lerp(
+        warningGradient,
+        other.warningGradient,
+        t,
+      )!,
       glassFill: Color.lerp(glassFill, other.glassFill, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       scrim: Color.lerp(scrim, other.scrim, t)!,

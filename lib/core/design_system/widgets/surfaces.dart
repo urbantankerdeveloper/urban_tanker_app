@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../app_colors.dart';
@@ -29,11 +27,7 @@ class SurfaceCard extends StatelessWidget {
         border: Border.all(color: colors.hairline),
         boxShadow: colors.shadowSoft,
       ),
-      child: _Tappable(
-        onTap: onTap,
-        padding: padding,
-        child: child,
-      ),
+      child: _Tappable(onTap: onTap, padding: padding, child: child),
     );
   }
 }
@@ -74,10 +68,9 @@ class GradientCard extends StatelessWidget {
   }
 }
 
-/// Frosted surface for small and medium overlays (nav bar, banners, a summary
-/// over a map). Blur is costly, so pass `blur: false` on low-end devices to
-/// get a solid fill with the same shape. The effect is wrapped in a
-/// RepaintBoundary.
+/// Solid surface retained for existing call sites that use the old name.
+/// The legacy [blur] argument is intentionally ignored so this widget stays
+/// inexpensive during scrolling and animation.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     required this.child,
@@ -98,25 +91,16 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final decoration = BoxDecoration(
-      color: blur ? colors.glassFill : colors.surface,
+      color: colors.surface,
       borderRadius: radius,
-      border: Border.all(color: colors.glassBorder),
+      border: Border.all(color: colors.hairline),
+      boxShadow: colors.shadowSoft,
     );
     final content = DecoratedBox(
       decoration: decoration,
       child: _Tappable(onTap: onTap, padding: padding, child: child),
     );
-    return RepaintBoundary(
-      child: ClipRRect(
-        borderRadius: radius,
-        child: blur
-            ? BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: content,
-              )
-            : content,
-      ),
-    );
+    return ClipRRect(borderRadius: radius, child: content);
   }
 }
 

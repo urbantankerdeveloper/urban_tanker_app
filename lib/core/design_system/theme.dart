@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 
+import '../../app/auth_feature_flags.dart';
 import 'app_colors.dart';
 import 'palette.dart';
 import 'tokens.dart';
@@ -15,26 +16,29 @@ ThemeData buildDarkTheme() => _buildTheme(Brightness.dark);
 ThemeData _buildTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final c = dark ? AppColors.dark : AppColors.light;
-  final base = (dark
-          ? FlexColorScheme.dark(
-              primary: c.primary,
-              secondary: c.mint,
-              primaryLightRef: AppColors.light.primary,
-              secondaryLightRef: AppColors.light.primaryDeep,
-              surface: c.surface,
-              error: AppPalette.coralDark,
-              appBarBackground: c.scaffold,
-              scaffoldBackground: c.scaffold,
-            )
-          : FlexColorScheme.light(
-              primary: c.primary,
-              secondary: c.primaryDeep,
-              surface: AppPalette.white,
-              error: AppPalette.coral,
-              scaffoldBackground: c.scaffold,
-              appBarBackground: c.scaffold,
-            ))
-      .toTheme;
+  final base =
+      (dark
+              ? FlexColorScheme.dark(
+                  useMaterial3: true,
+                  primary: c.primary,
+                  secondary: c.mint,
+                  primaryLightRef: AppColors.light.primary,
+                  secondaryLightRef: AppColors.light.primaryDeep,
+                  surface: c.surface,
+                  error: AppPalette.coralDark,
+                  appBarBackground: c.scaffold,
+                  scaffoldBackground: c.scaffold,
+                )
+              : FlexColorScheme.light(
+                  useMaterial3: true,
+                  primary: c.primary,
+                  secondary: c.primaryDeep,
+                  surface: AppPalette.white,
+                  error: AppPalette.coral,
+                  scaffoldBackground: c.scaffold,
+                  appBarBackground: c.scaffold,
+                ))
+          .toTheme;
   final scheme = base.colorScheme;
 
   return base.copyWith(
@@ -150,11 +154,7 @@ ThemeData _buildTheme(Brightness brightness) {
       ),
       shape: RoundedRectangleBorder(borderRadius: AppRadius.inputBorder),
     ),
-    dividerTheme: DividerThemeData(
-      color: c.hairline,
-      space: 1,
-      thickness: 1,
-    ),
+    dividerTheme: DividerThemeData(color: c.hairline, space: 1, thickness: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.primary,
       linearTrackColor: c.hairline,
@@ -163,8 +163,26 @@ ThemeData _buildTheme(Brightness brightness) {
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)
-          platform: const FadeUpwardsPageTransitionsBuilder(),
+          platform: AuthFeatureFlags.richUi
+              ? const FadeUpwardsPageTransitionsBuilder()
+              : const _NoMotionPageTransitionsBuilder(),
       },
     ),
   );
+}
+
+class _NoMotionPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoMotionPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Duration.zero;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => child;
 }
