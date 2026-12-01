@@ -24,6 +24,17 @@ class AdminApi {
     return decoded['admin_approval_required_enabled'] as bool;
   }
 
+  Future<Map<String, bool>> adminRoleFeatureFlags() async {
+    final response = await _api.request('GET', '/config/flags');
+    final decoded = decodeBody(response);
+    const names = ['adminRoleSwitcher', 'adminRoleManagement'];
+    if (decoded is! Map<String, dynamic> ||
+        names.any((name) => decoded[name] is! bool)) {
+      throw const FormatException('The feature flags response was invalid.');
+    }
+    return {for (final name in names) name: decoded[name] as bool};
+  }
+
   Future<List<Map<String, dynamic>>> adminUsers() async {
     final response = await _api.request('GET', '/admin-access/admins');
     final decoded = decodeBody(response);

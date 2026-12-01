@@ -38,6 +38,31 @@ Map<String, dynamic> _booking(String id) => {
 
 void main() {
   test(
+    'admin role feature flags come from the shared backend config endpoint',
+    () async {
+      late http.Request captured;
+      final client = MockClient((request) async {
+        captured = request;
+        return http.Response(
+          jsonEncode({
+            'adminRoleSwitcher': false,
+            'adminRoleManagement': false,
+          }),
+          200,
+        );
+      });
+
+      final flags = await _SignedInApiClient(
+        client: client,
+      ).adminRoleFeatureFlags();
+
+      expect(captured.method, 'GET');
+      expect(captured.url.path, '/api/config/flags');
+      expect(flags, {'adminRoleSwitcher': false, 'adminRoleManagement': false});
+    },
+  );
+
+  test(
     'booking tracking link uses the customer endpoint and returns its URL',
     () async {
       late http.Request captured;

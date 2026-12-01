@@ -56,6 +56,11 @@ The app uses the server response to determine the role. Role selection is not
 available in the client. Access tokens are stored in platform secure storage;
 no Supabase secret or service-role key belongs in this project.
 
+The backend `GET /api/config/flags` response is the source of truth for the
+admin role switcher and role management flags. Both are off by default and
+must remain off until their server authorization and client flows have been
+fully deployed and verified; build-time Flutter defines do not enable them.
+
 State is coordinated with Riverpod, using the existing `ChangeNotifier`
 controller as the single session/theme source. FlexColorScheme provides the
 open-source Material 3 theme foundation while preserving the Urban Tanker

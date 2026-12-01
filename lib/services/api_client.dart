@@ -898,6 +898,9 @@ class ApiClient implements ApiTransport {
   Future<bool> adminApprovalRequiredEnabled() =>
       _admin.adminApprovalRequiredEnabled();
 
+  Future<Map<String, bool>> adminRoleFeatureFlags() =>
+      _admin.adminRoleFeatureFlags();
+
   Future<List<Map<String, dynamic>>> adminUsers() => _admin.adminUsers();
 
   Future<void> setAdminUserActive(String id, {required bool isActive}) =>

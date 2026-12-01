@@ -269,7 +269,9 @@ final vendorOfflineMutationsProvider =
     FutureProvider.autoDispose<List<VendorOfflineMutation>>((ref) {
       ref.watch(sessionUserIdProvider);
       ref.watch(
-        appControllerProvider.select((controller) => controller.offlineQueue.revision),
+        appControllerProvider.select(
+          (controller) => controller.offlineQueue.revision,
+        ),
       );
       return ref.read(appControllerProvider).vendorOfflineMutations();
     });
@@ -291,6 +293,12 @@ final adminApprovalRequiredProvider = FutureProvider.autoDispose<bool>((ref) {
   ref.watch(sessionUserIdProvider);
   return ref.watch(apiProvider).adminApprovalRequiredEnabled();
 });
+
+final adminRoleFeatureFlagsProvider =
+    FutureProvider.autoDispose<Map<String, bool>>((ref) {
+      ref.watch(sessionUserIdProvider);
+      return ref.watch(apiProvider).adminRoleFeatureFlags();
+    });
 
 final dispatcherOrdersProvider = FutureProvider.autoDispose
     .family<Map<String, dynamic>, DispatcherOrderFilter>((ref, filter) {
