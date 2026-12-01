@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../../../app/auth_feature_flags.dart';
 import '../../../core/design_system/design_system.dart';
 import '../../../models/vendor.dart';
-import '../vendor_shared.dart';
+import '../../../services/display_labels.dart';
+import '../../common/booking_format.dart';
 import 'order_actions_sheet.dart';
 import 'order_accepted_screen.dart';
 import 'vendor_order_detail_screen.dart';
@@ -93,7 +94,7 @@ class _VendorOrderCardState extends State<VendorOrderCard> {
                   ),
                 ),
                 Text(
-                  formatDate(order.scheduledFor),
+                  formatBookingDateTime(order.scheduledFor),
                   style: theme.textTheme.bodyMedium,
                 ),
               ],
@@ -163,7 +164,8 @@ class _Details extends StatelessWidget {
             ]
           else if (order.serviceCode.isNotEmpty)
             Text(order.serviceCode.replaceAll('_', ' ')),
-          if (order.cancellationReason?.trim().isNotEmpty == true)
+          if (isCancelledOrderStatus(order.status) &&
+              order.cancellationReason?.trim().isNotEmpty == true)
             Text('Cancellation reason: ${order.cancellationReason}'),
           if (order.vehicle != null) Text('Vehicle: ${order.vehicle}'),
           if (order.driver != null) Text('Driver: ${order.driver}'),

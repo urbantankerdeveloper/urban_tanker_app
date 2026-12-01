@@ -49,6 +49,7 @@ flutter:
   assets:
     - assets/images/logo.png
     - assets/images/logo_white.png
+    - assets/audio/new_order_alert.wav
     - assets/lottie/
     - assets/fonts/PlusJakartaSans-400.ttf
     - assets/fonts/PlusJakartaSans-600.ttf

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/formatting/date_time_format.dart';
 import '../../core/design_system/design_system.dart';
 
 /// Empty state for a vendor list. Kept under this name for existing callers.
@@ -10,9 +11,9 @@ class VendorEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(AppSpace.xxl),
-        child: EmptyState(title: message),
-      );
+    padding: const EdgeInsets.all(AppSpace.xxl),
+    child: EmptyState(title: message),
+  );
 }
 
 /// Error state for a vendor screen. [message] is already user-facing text.
@@ -23,16 +24,12 @@ class VendorError extends StatelessWidget {
   final VoidCallback retry;
 
   @override
-  Widget build(BuildContext context) => ErrorState(
-        error: message,
-        message: message,
-        onRetry: retry,
-      );
+  Widget build(BuildContext context) =>
+      ErrorState(error: message, message: message, onRetry: retry);
 }
 
-String formatDate(DateTime? value) => value == null
-    ? 'Date not set'
-    : value.toLocal().toString().split(' ').first;
+String formatDate(DateTime? value) =>
+    value == null ? 'Date not set' : formatCompactDate(value);
 
 /// Tone for a verification state such as approved, pending or rejected.
 AppTone verificationTone(AppColors colors, String verification) =>

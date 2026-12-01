@@ -130,7 +130,7 @@ class _IncomingOrderScreenState extends State<IncomingOrderScreen> {
                     ),
                     AppListRow(
                       leading: const Icon(Icons.schedule_outlined),
-                      title: formatBookingDate(order.scheduledFor),
+                      title: formatBookingDateTime(order.scheduledFor),
                     ),
                     AppListRow(
                       leading: const Icon(Icons.currency_rupee),

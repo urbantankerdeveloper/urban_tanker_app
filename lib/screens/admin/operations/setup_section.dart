@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/formatting/date_time_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
@@ -47,10 +49,10 @@ class _AdminSetupSectionState extends ConsumerState<AdminSetupSection> {
   }
 
   void _reloadEnquiries() {
-    _enquiries = ref.read(appControllerProvider).api.adminEnquiries(
-          page: _enquiryPage,
-          pageSize: _enquiryPageSize,
-        );
+    _enquiries = ref
+        .read(appControllerProvider)
+        .api
+        .adminEnquiries(page: _enquiryPage, pageSize: _enquiryPageSize);
   }
 
   void _selectTab(int index) => setState(() => _tab = index);
@@ -78,103 +80,108 @@ class _AdminSetupSectionState extends ConsumerState<AdminSetupSection> {
       ],
     );
     return SwipeNavigationArea(
-      onSwipeLeft:
-          _tab < _setupTabs.length - 1 ? () => _selectTab(_tab + 1) : null,
+      onSwipeLeft: _tab < _setupTabs.length - 1
+          ? () => _selectTab(_tab + 1)
+          : null,
       onSwipeRight: _tab > 0 ? () => _selectTab(_tab - 1) : null,
       child: content,
     );
   }
 
   Widget _enquiriesTab() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: AdminSearchField(
-                  controller: _enquirySearch,
-                  label: 'Search this page',
-                  onChanged: (value) => setState(() => _enquiryQuery = value),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              IconButton(
-                tooltip: 'Refresh enquiries',
-                onPressed: () => setState(_reloadEnquiries),
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
+          Expanded(
+            child: AdminSearchField(
+              controller: _enquirySearch,
+              label: 'Search this page',
+              onChanged: (value) => setState(() => _enquiryQuery = value),
+            ),
           ),
-          const SizedBox(height: AppSpace.md),
-          FutureBuilder<AdminEnquiryPage>(
-            future: _enquiries,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LoadingState(message: 'Loading enquiries...');
-              }
-              if (snapshot.hasError) {
-                return ErrorState(
-                  error: snapshot.error!,
-                  message: 'Enquiries could not be loaded. '
-                      '${friendlyError(snapshot.error!)}',
-                  onRetry: () => setState(_reloadEnquiries),
-                );
-              }
-
-              final page = snapshot.data!;
-              final query = _enquiryQuery.trim().toLowerCase();
-              final records = page.rows
-                  .where((record) =>
-                      query.isEmpty ||
-                      record.data.values.any((value) =>
-                          value.toString().toLowerCase().contains(query)))
-                  .toList(growable: false);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (records.isEmpty)
-                    EmptyState(
-                      icon: Icons.inbox_outlined,
-                      title: page.rows.isEmpty
-                          ? 'No service enquiries yet.'
-                          : 'No enquiries on this page match your search.',
-                    )
-                  else
-                    for (final record in records)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpace.md),
-                        child: AdminRecordRow(
-                          record: record,
-                          onTap: () => showAdminRecordSheet(context, record),
-                          trailing: IconButton(
-                            tooltip: 'Update enquiry',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _editEnquiry(record),
-                          ),
-                        ),
-                      ),
-                  if (page.total > page.pageSize) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    AdminPager(
-                      page: page.page,
-                      hasNext: page.hasNextPage,
-                      onPage: (value) => setState(() {
-                        _enquiryPage = value;
-                        _reloadEnquiries();
-                      }),
-                    ),
-                    Text(
-                      '${page.total} enquiries',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ],
-              );
-            },
+          const SizedBox(width: AppSpace.sm),
+          IconButton(
+            tooltip: 'Refresh enquiries',
+            onPressed: () => setState(_reloadEnquiries),
+            icon: const Icon(Icons.refresh),
           ),
         ],
-      );
+      ),
+      const SizedBox(height: AppSpace.md),
+      FutureBuilder<AdminEnquiryPage>(
+        future: _enquiries,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LoadingState(message: 'Loading enquiries...');
+          }
+          if (snapshot.hasError) {
+            return ErrorState(
+              error: snapshot.error!,
+              message:
+                  'Enquiries could not be loaded. '
+                  '${friendlyError(snapshot.error!)}',
+              onRetry: () => setState(_reloadEnquiries),
+            );
+          }
+
+          final page = snapshot.data!;
+          final query = _enquiryQuery.trim().toLowerCase();
+          final records = page.rows
+              .where(
+                (record) =>
+                    query.isEmpty ||
+                    record.data.values.any(
+                      (value) => value.toString().toLowerCase().contains(query),
+                    ),
+              )
+              .toList(growable: false);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (records.isEmpty)
+                EmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: page.rows.isEmpty
+                      ? 'No service enquiries yet.'
+                      : 'No enquiries on this page match your search.',
+                )
+              else
+                for (final record in records)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpace.md),
+                    child: AdminRecordRow(
+                      record: record,
+                      onTap: () => showAdminRecordSheet(context, record),
+                      trailing: IconButton(
+                        tooltip: 'Update enquiry',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _editEnquiry(record),
+                      ),
+                    ),
+                  ),
+              if (page.total > page.pageSize) ...[
+                const SizedBox(height: AppSpace.sm),
+                AdminPager(
+                  page: page.page,
+                  hasNext: page.hasNextPage,
+                  onPage: (value) => setState(() {
+                    _enquiryPage = value;
+                    _reloadEnquiries();
+                  }),
+                ),
+                Text(
+                  '${page.total} enquiries',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    ],
+  );
 
   Future<void> _editEnquiry(AccountRecord record) async {
     final saved = await showAppBottomSheet<bool>(
@@ -192,68 +199,69 @@ class _AdminSetupSectionState extends ConsumerState<AdminSetupSection> {
   }
 
   Widget _servicesTab() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: PrimaryButton(
-                  label: 'Add service',
-                  icon: Icons.add,
-                  expand: false,
-                  onPressed: () => _editService(),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Refresh',
-                onPressed: () => setState(_reloadServices),
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
+          Expanded(
+            child: PrimaryButton(
+              label: 'Add service',
+              icon: Icons.add,
+              expand: false,
+              onPressed: () => _editService(),
+            ),
           ),
-          const SizedBox(height: AppSpace.md),
-          FutureBuilder<List<AccountRecord>>(
-            future: _services,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const LoadingState(message: 'Loading services...');
-              }
-              if (snapshot.hasError) {
-                return ErrorState(
-                  error: snapshot.error!,
-                  message: 'Services could not be loaded. '
-                      '${friendlyError(snapshot.error!)}',
-                  onRetry: () => setState(_reloadServices),
-                );
-              }
-              final records = snapshot.data ?? const <AccountRecord>[];
-              if (records.isEmpty) {
-                return const EmptyState(
-                  icon: Icons.water_drop_outlined,
-                  title: 'No services configured.',
-                );
-              }
-              return Column(
-                children: [
-                  for (final record in records)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.md),
-                      child: AdminRecordRow(
-                        record: record,
-                        trailing: IconButton(
-                          tooltip: 'Edit service options',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _editService(record),
-                        ),
-                        onTap: () => _editService(record),
-                      ),
-                    ),
-                ],
-              );
-            },
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: () => setState(_reloadServices),
+            icon: const Icon(Icons.refresh),
           ),
         ],
-      );
+      ),
+      const SizedBox(height: AppSpace.md),
+      FutureBuilder<List<AccountRecord>>(
+        future: _services,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LoadingState(message: 'Loading services...');
+          }
+          if (snapshot.hasError) {
+            return ErrorState(
+              error: snapshot.error!,
+              message:
+                  'Services could not be loaded. '
+                  '${friendlyError(snapshot.error!)}',
+              onRetry: () => setState(_reloadServices),
+            );
+          }
+          final records = snapshot.data ?? const <AccountRecord>[];
+          if (records.isEmpty) {
+            return const EmptyState(
+              icon: Icons.water_drop_outlined,
+              title: 'No services configured.',
+            );
+          }
+          return Column(
+            children: [
+              for (final record in records)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: AdminRecordRow(
+                    record: record,
+                    trailing: IconButton(
+                      tooltip: 'Edit service options',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _editService(record),
+                    ),
+                    onTap: () => _editService(record),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ],
+  );
 
   Future<void> _editService([AccountRecord? record]) async {
     final saved = await showAppBottomSheet<bool>(
@@ -381,13 +389,12 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
     return Form(
       key: _formKey,
       child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(
-              AppSpace.xl,
-              AppSpace.zero,
-              AppSpace.xl,
-              AppSpace.xl,
-            ),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xl,
+          AppSpace.zero,
+          AppSpace.xl,
+          AppSpace.xl,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -433,8 +440,10 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
               _optionField(_tankerCounts, 'Tanker count options (1–5)'),
               if (_error != null) ...[
                 const SizedBox(height: AppSpace.md),
-                Text(_error!,
-                    style: TextStyle(color: context.colors.danger.fg)),
+                Text(
+                  _error!,
+                  style: TextStyle(color: context.colors.danger.fg),
+                ),
               ],
               const SizedBox(height: AppSpace.xl),
               Row(
@@ -442,8 +451,9 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
                   Expanded(
                     child: SecondaryButton(
                       label: 'Cancel',
-                      onPressed:
-                          _saving ? null : () => Navigator.pop(context, false),
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.pop(context, false),
                     ),
                   ),
                   const SizedBox(width: AppSpace.md),
@@ -493,8 +503,9 @@ class _EnquiryEditorSheetState extends ConsumerState<_EnquiryEditorSheet> {
   late final _response = TextEditingController(
     text: widget.record.response ?? '',
   );
-  late String? _status =
-      _statuses.contains(widget.record.status) ? widget.record.status : null;
+  late String? _status = _statuses.contains(widget.record.status)
+      ? widget.record.status
+      : null;
   late Future<List<AccountRecord>> _history;
   bool _saving = false;
   String? _error;
@@ -521,7 +532,10 @@ class _EnquiryEditorSheetState extends ConsumerState<_EnquiryEditorSheet> {
       _error = null;
     });
     try {
-      await ref.read(appControllerProvider).api.updateAdminEnquiry(
+      await ref
+          .read(appControllerProvider)
+          .api
+          .updateAdminEnquiry(
             widget.record.id,
             status: _status!,
             responseNote: _response.text.trim(),
@@ -539,124 +553,123 @@ class _EnquiryEditorSheetState extends ConsumerState<_EnquiryEditorSheet> {
 
   @override
   Widget build(BuildContext context) => Form(
-        key: _formKey,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.xl,
-            0,
-            AppSpace.xl,
-            AppSpace.xl,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Update service enquiry',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppSpace.lg),
-                DropdownButtonFormField<String>(
-                  initialValue: _status,
-                  decoration: const InputDecoration(labelText: 'Status'),
-                  items: [
-                    for (final status in _statuses)
-                      DropdownMenuItem(value: status, child: Text(status)),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _status = value),
-                  validator: (value) =>
-                      value == null ? 'Choose an enquiry status.' : null,
-                ),
-                const SizedBox(height: AppSpace.md),
-                TextFormField(
-                  controller: _response,
-                  maxLength: 2000,
-                  minLines: 3,
-                  maxLines: 6,
-                  decoration: const InputDecoration(
-                    labelText: 'Response note',
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  'This note is saved on the enquiry; it does not send a message.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: AppSpace.lg),
-                Text('Enquiry history',
-                    style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: AppSpace.sm),
-                FutureBuilder<List<AccountRecord>>(
-                  future: _history,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const LinearProgressIndicator();
-                    }
-                    if (snapshot.hasError) {
-                      return Text(
-                        'History could not be loaded. ${friendlyError(snapshot.error!)}',
-                        style: TextStyle(color: context.colors.danger.fg),
-                      );
-                    }
-                    final events = snapshot.data ?? const <AccountRecord>[];
-                    if (events.isEmpty) {
-                      return Text(
-                        'No history recorded.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (final event in events)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                            child: Text(
-                              _enquiryHistoryLabel(event),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: AppSpace.md),
-                  Text(
-                    _error!,
+    key: _formKey,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.xl,
+        0,
+        AppSpace.xl,
+        AppSpace.xl,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Update service enquiry',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpace.lg),
+            DropdownButtonFormField<String>(
+              initialValue: _status,
+              decoration: const InputDecoration(labelText: 'Status'),
+              items: [
+                for (final status in _statuses)
+                  DropdownMenuItem(value: status, child: Text(status)),
+              ],
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _status = value),
+              validator: (value) =>
+                  value == null ? 'Choose an enquiry status.' : null,
+            ),
+            const SizedBox(height: AppSpace.md),
+            TextFormField(
+              controller: _response,
+              maxLength: 2000,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                labelText: 'Response note',
+                alignLabelWithHint: true,
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'This note is saved on the enquiry; it does not send a message.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Text(
+              'Enquiry history',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpace.sm),
+            FutureBuilder<List<AccountRecord>>(
+              future: _history,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const LinearProgressIndicator();
+                }
+                if (snapshot.hasError) {
+                  return Text(
+                    'History could not be loaded. ${friendlyError(snapshot.error!)}',
                     style: TextStyle(color: context.colors.danger.fg),
-                  ),
-                ],
-                const SizedBox(height: AppSpace.xl),
-                Row(
+                  );
+                }
+                final events = snapshot.data ?? const <AccountRecord>[];
+                if (events.isEmpty) {
+                  return Text(
+                    'No history recorded.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: SecondaryButton(
-                        label: 'Cancel',
-                        onPressed: _saving
-                            ? null
-                            : () => Navigator.pop(context, false),
+                    for (final event in events)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                        child: Text(
+                          _enquiryHistoryLabel(event),
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: 'Save',
-                        loading: _saving,
-                        onPressed: _saving ? null : _save,
-                      ),
-                    ),
                   ],
+                );
+              },
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: AppSpace.md),
+              Text(_error!, style: TextStyle(color: context.colors.danger.fg)),
+            ],
+            const SizedBox(height: AppSpace.xl),
+            Row(
+              children: [
+                Expanded(
+                  child: SecondaryButton(
+                    label: 'Cancel',
+                    onPressed: _saving
+                        ? null
+                        : () => Navigator.pop(context, false),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'Save',
+                    loading: _saving,
+                    onPressed: _saving ? null : _save,
+                  ),
                 ),
               ],
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 String _enquiryHistoryLabel(AccountRecord event) {
@@ -668,11 +681,11 @@ String _enquiryHistoryLabel(AccountRecord event) {
   );
   final timestamp = createdAt == null
       ? ''
-      : ' · ${createdAt.toLocal().toString().split('.').first}';
+      : ' · ${formatCompactDateTime(createdAt)}';
   final status = newStatus == null
       ? ''
       : ' · ${oldStatus == null ? '—' : StatusChip.statusLabel(oldStatus)}'
-          ' → ${StatusChip.statusLabel(newStatus)}';
+            ' → ${StatusChip.statusLabel(newStatus)}';
   final response = event.response;
   return '${StatusChip.statusLabel(action)}$status$timestamp'
       '${response == null || response.isEmpty ? '' : '\n$response'}';
@@ -805,7 +818,7 @@ class _NotificationGroupCard extends ConsumerWidget {
                 if (item.status != null) 'Status: ${item.status}',
                 item.message,
                 if (item.createdAt != null)
-                  item.createdAt!.toLocal().toString().substring(0, 16),
+                  formatCompactDateTime(item.createdAt!),
               ].where((part) => part.isNotEmpty).join('\n'),
             ),
         ],
@@ -864,7 +877,8 @@ class _AuditPanelState extends ConsumerState<_AuditPanel> {
             onRetry: () => ref.invalidate(adminAuditLogsProvider),
           ),
           data: (page) {
-            final rows = (page['rows'] as List?)?.whereType<Map>().toList() ??
+            final rows =
+                (page['rows'] as List?)?.whereType<Map>().toList() ??
                 const <Map>[];
             if (rows.isEmpty) {
               return const EmptyState(

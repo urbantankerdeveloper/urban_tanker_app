@@ -14,6 +14,7 @@ import '../../../models/vendor.dart';
 import '../../../services/realtime_notice.dart';
 import '../../../services/realtime_service.dart';
 import '../../../services/friendly_error.dart';
+import '../../../services/new_order_sound.dart';
 import '../../vendor/operations/incoming_order_screen.dart';
 import '../../vendor/operations/order_actions_sheet.dart';
 
@@ -98,7 +99,7 @@ class _RealtimeNoticeListenerState
     if (!_shownKeys.add(notice.key)) return;
 
     if (notice.isNewOrder && notice.bookingId != null) {
-      unawaited(SystemSound.play(SystemSoundType.alert));
+      unawaited(playNewOrderSound());
       unawaited(HapticFeedback.heavyImpact());
       if (AuthFeatureFlags.newUiEnabled) {
         unawaited(_showIncomingOrder(notice));

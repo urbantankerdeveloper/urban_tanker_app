@@ -1,3 +1,5 @@
+import '../core/formatting/date_time_format.dart';
+
 class CustomerProfile {
   const CustomerProfile({
     required this.name,
@@ -29,25 +31,27 @@ class AccountRecord {
   final Map<String, dynamic> data;
 
   String get id => (data['id'] ?? '').toString();
-  String get title => (data['title'] ??
-          data['label'] ??
-          data['business_name'] ??
-          data['businessName'] ??
-          data['full_name'] ??
-          data['fullName'] ??
-          data['name'] ??
-          data['subject'] ??
-          data['code'] ??
-          data['reference'] ??
-          'Record')
-      .toString();
-  String get detail => (data['message'] ??
-          data['address'] ??
-          data['description'] ??
-          data['status'] ??
-          data['discount_value'] ??
-          '')
-      .toString();
+  String get title =>
+      (data['title'] ??
+              data['label'] ??
+              data['business_name'] ??
+              data['businessName'] ??
+              data['full_name'] ??
+              data['fullName'] ??
+              data['name'] ??
+              data['subject'] ??
+              data['code'] ??
+              data['reference'] ??
+              'Record')
+          .toString();
+  String get detail =>
+      (data['message'] ??
+              data['address'] ??
+              data['description'] ??
+              data['status'] ??
+              data['discount_value'] ??
+              '')
+          .toString();
   String get status => (data['status'] ?? '').toString();
   bool get isDefault => data['is_default'] == true || data['isDefault'] == true;
   double? get latitude => (data['latitude'] as num?)?.toDouble();
@@ -57,9 +61,9 @@ class AccountRecord {
   String? get response => data['response']?.toString();
   List<Map<String, dynamic>> get timeline => (data['timeline'] is List)
       ? (data['timeline'] as List)
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList()
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList()
       : const [];
 
   String get offerDetail {
@@ -68,17 +72,16 @@ class AccountRecord {
     final discount = discountType == 'percentage'
         ? '${discountValue ?? 0}% off'
         : discountValue == null
-            ? ''
-            : '₹$discountValue off';
-    final expiry = DateTime.tryParse(
-      (data['valid_until'] ?? '').toString(),
-    );
+        ? ''
+        : '₹$discountValue off';
+    final expiry = DateTime.tryParse((data['valid_until'] ?? '').toString());
     final expiryText = expiry == null
         ? ''
-        : 'Valid until ${expiry.toLocal().toString().split(' ').first}';
-    return [discount, expiryText]
-        .where((value) => value.isNotEmpty)
-        .join(' • ');
+        : 'Valid until ${formatCompactDate(expiry)}';
+    return [
+      discount,
+      expiryText,
+    ].where((value) => value.isNotEmpty).join(' • ');
   }
 }
 

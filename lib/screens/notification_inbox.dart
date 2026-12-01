@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/formatting/date_time_format.dart';
 import '../app/app_controller.dart';
 import '../app/auth_feature_flags.dart';
 import '../core/design_system/design_system.dart';
@@ -214,7 +215,7 @@ class _GroupCard extends StatelessWidget {
         : '';
     final timestamp = item.createdAt == null
         ? ''
-        : item.createdAt!.toLocal().toString().substring(0, 16);
+        : formatCompactDateTime(item.createdAt!);
     return [
       if (item.status != null) 'Status: ${item.status}',
       item.message,

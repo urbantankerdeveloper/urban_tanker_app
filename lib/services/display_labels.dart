@@ -17,3 +17,11 @@ String displayAssignedEntity({
       ) ??
       (id == null || id.isEmpty ? 'Unassigned' : 'Assigned');
 }
+
+bool isCancelledOrderStatus(Object? status) {
+  final value = status?.toString().trim().toLowerCase();
+  return value == 'cancelled' ||
+      value == 'canceled' ||
+      value == 'partially_cancelled' ||
+      value == 'partially_canceled';
+}

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:urban_tanker_app/core/design_system/design_system.dart';
 import 'package:urban_tanker_app/core/design_system/gallery/design_system_gallery.dart';
+import 'package:urban_tanker_app/core/design_system/widgets/app_toast.dart';
 
 Widget _host(
   Widget child, {
@@ -104,6 +105,50 @@ void main() {
   testWidgets('shimmer runs when motion is allowed', (tester) async {
     await tester.pumpWidget(_host(const SkeletonBox(height: 40)));
     expect(find.byType(Shimmer), findsOneWidget);
+  });
+
+  testWidgets('toast stays within a narrow screen with large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    late AppToast toast;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildLightTheme(),
+        home: Scaffold(
+          body: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.7),
+            ),
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => toast = showAppToast(
+                  context,
+                  'New order available. ' * 60,
+                  autoDismissAfter: null,
+                  actions: [
+                    AppToastAction(label: 'Accept order now', onPressed: () {}),
+                    AppToastAction(label: 'Review details', onPressed: () {}),
+                  ],
+                ),
+                child: const Text('Show'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Show'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    toast.dismiss();
+    await tester.pump();
   });
 
   testWidgets(

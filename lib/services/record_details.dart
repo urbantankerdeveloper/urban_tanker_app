@@ -1,3 +1,4 @@
+import '../core/formatting/date_time_format.dart';
 import '../models/display_label.dart';
 
 String formatRecordDetails(
@@ -46,7 +47,8 @@ String formatRecordDetails(
   }
   return entries
       .map(
-        (entry) => '${recordFieldLabel(entry.key)}: '
+        (entry) =>
+            '${recordFieldLabel(entry.key)}: '
             '${recordFieldValue(entry.value, includeIdentifiers: includeIdentifiers)}',
       )
       .join('\n');
@@ -57,15 +59,21 @@ bool isRecordIdentifierKey(String key) {
   return normalized == 'id' || normalized.endsWith('_id');
 }
 
-bool _isCoordinateKey(String key) =>
-    const {'latitude', 'longitude', 'lat', 'lng', 'lon'}.contains(
-      _normalizedRecordFieldKey(key),
-    );
+bool _isCoordinateKey(String key) => const {
+  'latitude',
+  'longitude',
+  'lat',
+  'lng',
+  'lon',
+}.contains(_normalizedRecordFieldKey(key));
 
 bool _isCoordinateTextLocation(String key, Object? value) =>
-    const {'location', 'address', 'address_text', 'delivery_address'}.contains(
-      _normalizedRecordFieldKey(key),
-    ) &&
+    const {
+      'location',
+      'address',
+      'address_text',
+      'delivery_address',
+    }.contains(_normalizedRecordFieldKey(key)) &&
     displayLocationLabel(candidates: [value], fallback: '') ==
         'Pinned map location' &&
     value is String &&
@@ -122,12 +130,13 @@ String recordFieldLabel(String key) {
       .asMap()
       .entries
       .map((entry) {
-    final word = entry.value;
-    return acronyms[word] ??
-        (entry.key == 0
-            ? '${word[0].toUpperCase()}${word.substring(1)}'
-            : word);
-  }).join(' ');
+        final word = entry.value;
+        return acronyms[word] ??
+            (entry.key == 0
+                ? '${word[0].toUpperCase()}${word.substring(1)}'
+                : word);
+      })
+      .join(' ');
 }
 
 String _normalizedRecordFieldKey(String key) => key
@@ -140,6 +149,8 @@ String _normalizedRecordFieldKey(String key) => key
 
 String recordFieldValue(Object? value, {bool includeIdentifiers = false}) {
   if (value == null) return 'Not provided';
+  final compactDateTime = formatCompactDateTimeValue(value);
+  if (compactDateTime != null) return compactDateTime;
   if (value is bool) return value ? 'Yes' : 'No';
   if (value is Map) {
     final data = <String, dynamic>{
@@ -152,8 +163,10 @@ String recordFieldValue(Object? value, {bool includeIdentifiers = false}) {
   }
   if (value is Iterable) {
     return value
-        .map((item) =>
-            recordFieldValue(item, includeIdentifiers: includeIdentifiers))
+        .map(
+          (item) =>
+              recordFieldValue(item, includeIdentifiers: includeIdentifiers),
+        )
         .join(', ');
   }
   return value.toString();

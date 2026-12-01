@@ -92,7 +92,7 @@ class DispatchOrderCard extends ConsumerWidget {
           const SizedBox(height: AppSpace.xs),
           Text(
             '${StatusChip.statusLabel(order.status)} • '
-            '${formatBookingDate(order.scheduledFor)}',
+            '${formatBookingDateTime(order.scheduledFor)}',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpace.sm),

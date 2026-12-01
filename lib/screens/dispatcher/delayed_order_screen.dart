@@ -53,7 +53,7 @@ class DelayedOrderScreen extends ConsumerWidget {
                 ),
                 AppListRow(
                   leading: const Icon(Icons.event_outlined),
-                  title: formatBookingDate(order.scheduledFor),
+                  title: formatBookingDateTime(order.scheduledFor),
                 ),
                 AppListRow(
                   leading: const Icon(Icons.location_on_outlined),

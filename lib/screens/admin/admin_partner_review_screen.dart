@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/formatting/date_time_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -397,7 +399,6 @@ class _AdminPartnerReviewScreenState
   }
 
   String _date(Object? value) {
-    final parsed = DateTime.tryParse(value?.toString() ?? '');
-    return parsed == null ? 'Date unavailable' : parsed.toLocal().toString();
+    return formatCompactDateTimeValue(value) ?? 'Date unavailable';
   }
 }

@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../core/formatting/date_time_format.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app/auth_feature_flags.dart';
@@ -424,4 +426,4 @@ class _Sheet extends StatelessWidget {
 }
 
 String _formatDateTime(DateTime? value) =>
-    value == null ? 'Not available' : value.toLocal().toString();
+    value == null ? 'Not available' : formatCompactDateTime(value);

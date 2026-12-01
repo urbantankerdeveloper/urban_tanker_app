@@ -225,18 +225,20 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
         );
         final vehicles = vendor.data['vehicles'];
         if (needsVehicleNumber && vehicleId != null && vehicles is List) {
-          final vehicle = vehicles.whereType<Map>().where(
-            (item) => item['id']?.toString() == vehicleId,
-          ).firstOrNull;
+          final vehicle = vehicles
+              .whereType<Map>()
+              .where((item) => item['id']?.toString() == vehicleId)
+              .firstOrNull;
           if (vehicle != null) {
             detailsRow['vehicle'] = vehicle;
           }
         }
         final drivers = vendor.data['drivers'];
         if (needsDriverName && driverId != null && drivers is List) {
-          final driver = drivers.whereType<Map>().where(
-            (item) => item['id']?.toString() == driverId,
-          ).firstOrNull;
+          final driver = drivers
+              .whereType<Map>()
+              .where((item) => item['id']?.toString() == driverId)
+              .firstOrNull;
           if (driver != null) {
             detailsRow['driver'] = driver;
           }
@@ -345,8 +347,11 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
       hasCoordinates: row['latitude'] != null && row['longitude'] != null,
     ),
     'Delivery date': row['scheduled_for'] ?? '—',
-    'Cancellation reason':
-        row['cancellation_reason'] ?? row['cancellationReason'] ?? '—',
+    if (isCancelledOrderStatus(row['status']))
+      'Cancellation reason':
+          row['cancellation_reason'] ??
+          row['cancellationReason'] ??
+          'Not provided',
     'Vendor': displayAssignedEntity(
       record: row,
       idKey: 'vendor_id',

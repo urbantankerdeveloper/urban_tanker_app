@@ -317,9 +317,6 @@ class _ActiveOrderPanelState extends ConsumerState<_ActiveOrderPanel> {
 
   static String _scheduleLabel(BuildContext context, DateTime value) {
     final local = value.toLocal();
-    final time = MaterialLocalizations.of(
-      context,
-    ).formatTimeOfDay(TimeOfDay.fromDateTime(local));
-    return '${formatBookingDate(local)} $time';
+    return formatBookingDateTime(local);
   }
 }

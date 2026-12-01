@@ -310,10 +310,11 @@ Future<void> showOrderDetails(
       relatedKey: 'driver',
       relatedLabelKeys: const ['full_name', 'fullName', 'name'],
     ),
-    'Cancellation reason':
-        detailsOrder['cancellation_reason'] ??
-        detailsOrder['cancellationReason'] ??
-        '—',
+    if (isCancelledOrderStatus(detailsOrder['status']))
+      'Cancellation reason':
+          detailsOrder['cancellation_reason'] ??
+          detailsOrder['cancellationReason'] ??
+          'Not provided',
   };
   showDialog<void>(
     context: context,

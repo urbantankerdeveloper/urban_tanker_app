@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../core/formatting/date_time_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
@@ -71,11 +73,7 @@ class _SupportRequestBody extends StatelessWidget {
         Text('CONVERSATION', style: theme.textTheme.labelSmall),
         const SizedBox(height: AppSpace.md),
         if (timeline.isEmpty)
-          _Bubble(
-            fromSupport: false,
-            text: item.detail,
-            time: null,
-          )
+          _Bubble(fromSupport: false, text: item.detail, time: null)
         else
           for (final entry in timeline)
             _Bubble(
@@ -103,7 +101,7 @@ class _SupportRequestBody extends StatelessWidget {
   String? _date(Object? value) {
     final parsed = DateTime.tryParse(value?.toString() ?? '');
     if (parsed == null) return null;
-    return parsed.toLocal().toString().split('.').first;
+    return formatCompactDateTime(parsed);
   }
 }
 
@@ -119,8 +117,9 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final theme = Theme.of(context);
-    final fill =
-        fromSupport ? colors.surface : colors.primary.withValues(alpha: 0.14);
+    final fill = fromSupport
+        ? colors.surface
+        : colors.primary.withValues(alpha: 0.14);
     return Align(
       alignment: fromSupport
           ? AlignmentDirectional.centerStart

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -55,7 +56,33 @@ AppToast showAppToast(
 }) {
   final toast = AppToast._(onDismissed);
   final overlay = Overlay.maybeOf(context, rootOverlay: true);
-  if (overlay == null) return toast;
+  if (overlay == null) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger != null) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(message),
+          action: actions.isEmpty
+              ? null
+              : SnackBarAction(
+                  label: actions.first.label,
+                  onPressed: actions.first.onPressed,
+                ),
+        ),
+      );
+    } else {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: StateError(
+            'Unable to display a toast without an Overlay or ScaffoldMessenger.',
+          ),
+          stack: StackTrace.current,
+          library: 'app toast',
+        ),
+      );
+    }
+    return toast;
+  }
 
   final colors = context.colors;
   final tone = switch (variant) {
@@ -63,73 +90,100 @@ AppToast showAppToast(
     AppSnackVariant.error => colors.danger,
     AppSnackVariant.info => colors.info,
   };
-  final resolvedIcon = icon ??
+  final resolvedIcon =
+      icon ??
       switch (variant) {
         AppSnackVariant.success => Icons.check_circle_outline,
         AppSnackVariant.error => Icons.error_outline,
         AppSnackVariant.info => Icons.info_outline,
       };
   final top = MediaQuery.paddingOf(context).top + AppSpace.md;
-  final bottom = MediaQuery.paddingOf(context).bottom + AppSpace.md + bottomClearance;
+  final bottom =
+      MediaQuery.paddingOf(context).bottom + AppSpace.md + bottomClearance;
 
   final entry = OverlayEntry(
-    builder: (_) => Positioned(
-      top: atBottom ? null : top,
-      bottom: atBottom ? bottom : null,
-      right: AppSpace.md,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 360),
-        child: Material(
-          color: tone.bg,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadius.inputBorder,
-            side: BorderSide(color: tone.border),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(resolvedIcon, color: tone.fg, size: 20),
-                    const SizedBox(width: AppSpace.md),
-                    Expanded(
-                      child: Text(message, style: TextStyle(color: tone.fg)),
-                    ),
-                    IconButton(
-                      tooltip: 'Dismiss',
-                      visualDensity: VisualDensity.compact,
-                      color: tone.fg,
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: toast.dismiss,
-                    ),
-                  ],
-                ),
-                if (actions.isNotEmpty)
-                  Wrap(
-                    spacing: AppSpace.sm,
-                    children: [
-                      for (final action in actions)
-                        TextButton(
-                          style: TextButton.styleFrom(
-                            foregroundColor:
-                                action.primary ? tone.bg : tone.fg,
-                            backgroundColor:
-                                action.primary ? tone.fg : null,
-                          ),
-                          onPressed: action.onPressed,
-                          child: Text(action.label),
-                        ),
-                    ],
-                  ),
-              ],
+    builder: (overlayContext) => Positioned.fill(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = math.min(
+            360.0,
+            math.max(0.0, constraints.maxWidth - AppSpace.xl),
+          );
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpace.md,
+              atBottom ? 0 : top,
+              AppSpace.md,
+              atBottom ? bottom : 0,
             ),
-          ),
-        ),
+            child: Align(
+              alignment: atBottom
+                  ? AlignmentDirectional.bottomEnd
+                  : AlignmentDirectional.topEnd,
+              child: SizedBox(
+                width: width,
+                child: Material(
+                  color: tone.bg,
+                  elevation: 4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: AppRadius.inputBorder,
+                    side: BorderSide(color: tone.border),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.md),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(resolvedIcon, color: tone.fg, size: 20),
+                            const SizedBox(width: AppSpace.md),
+                            Expanded(
+                              child: Text(
+                                message,
+                                maxLines: 4,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: tone.fg),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Dismiss',
+                              visualDensity: VisualDensity.compact,
+                              color: tone.fg,
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: toast.dismiss,
+                            ),
+                          ],
+                        ),
+                        if (actions.isNotEmpty)
+                          Wrap(
+                            spacing: AppSpace.sm,
+                            children: [
+                              for (final action in actions)
+                                TextButton(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: action.primary
+                                        ? tone.bg
+                                        : tone.fg,
+                                    backgroundColor: action.primary
+                                        ? tone.fg
+                                        : null,
+                                  ),
+                                  onPressed: action.onPressed,
+                                  child: Text(action.label),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     ),
   );

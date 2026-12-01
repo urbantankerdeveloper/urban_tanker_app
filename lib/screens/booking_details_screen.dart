@@ -11,6 +11,7 @@ import '../models/booking.dart';
 import '../models/booking_service_form.dart';
 import '../models/payment.dart';
 import '../services/friendly_error.dart';
+import '../services/display_labels.dart';
 import '../services/api_client.dart';
 import '../services/payment/online_payment_flow.dart';
 import '../services/payment/payment_checkout.dart';
@@ -393,7 +394,8 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen>
                     ),
                   ),
                 ],
-                if (booking.cancellationReason != null &&
+                if (isCancelledOrderStatus(currentStatus) &&
+                    booking.cancellationReason != null &&
                     booking.cancellationReason!.trim().isNotEmpty) ...[
                   const SizedBox(height: AppSpace.md),
                   _Notice(
@@ -505,7 +507,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen>
                             if (item.details.details.trim().isNotEmpty)
                               'Details: ${item.details.details}',
                             if (item.scheduledFor != null)
-                              'Scheduled: ${formatBookingDate(item.scheduledFor)}',
+                              'Scheduled: ${formatBookingDateTime(item.scheduledFor)}',
                             if (item.location?.trim().isNotEmpty == true)
                               'Location: ${item.location}',
                             if (item.amountPaise > 0)
@@ -545,7 +547,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen>
                               'Vendor: ${fulfilment.vendorName}',
                             '${fulfilment.itemIds.length} service${fulfilment.itemIds.length == 1 ? '' : 's'}',
                             if (fulfilment.scheduledFor != null)
-                              'Scheduled: ${formatBookingDate(fulfilment.scheduledFor)}',
+                              'Scheduled: ${formatBookingDateTime(fulfilment.scheduledFor)}',
                             if (fulfilment.location?.trim().isNotEmpty == true)
                               'Location: ${fulfilment.location}',
                           ].join('\n'),
@@ -1234,10 +1236,7 @@ class _BookingDetailItem extends StatelessWidget {
 String _formatRupees(double value) => '₹${value.toStringAsFixed(2)}';
 
 String _formatPaidAt(DateTime value) {
-  final local = value.toLocal();
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '${two(local.day)}/${two(local.month)}/${local.year} '
-      '${two(local.hour)}:${two(local.minute)}';
+  return formatBookingDateTime(value);
 }
 
 class _Header extends StatelessWidget {
@@ -1384,7 +1383,7 @@ class _TrackingCard extends StatelessWidget {
           if (snapshot.accuracy != null)
             'Accuracy: ${snapshot.accuracy!.round()} m',
           if (snapshot.recordedAt != null)
-            'Updated: ${formatBookingDate(snapshot.recordedAt)}',
+            'Updated: ${formatBookingDateTime(snapshot.recordedAt)}',
         ].join('\n'),
       ),
     );

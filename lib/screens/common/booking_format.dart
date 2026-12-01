@@ -1,3 +1,4 @@
+import '../../core/formatting/date_time_format.dart';
 import '../../models/booking.dart';
 
 const _finishedStatuses = {
@@ -34,36 +35,35 @@ const bookingProgressSteps = [
 /// off the delivery path (cancelled or rejected). Unknown statuses count as
 /// requested.
 int? bookingProgressIndex(String status) => switch (status.toLowerCase()) {
-      'accepted' ||
-      'partially_accepted' ||
-      'vendor_accepted' ||
-      'assigned' ||
-      'vendor_assigned' =>
-        1,
-      'in_transit' || 'on_the_way' || 'arrived' || 'in_progress' => 2,
-      'delivered' ||
-      'completed' ||
-      'partially_completed' ||
-      'partially_cancelled' =>
-        3,
-      'cancelled' || 'canceled' || 'rejected' => null,
-      _ => 0,
-    };
+  'accepted' ||
+  'partially_accepted' ||
+  'vendor_accepted' ||
+  'assigned' ||
+  'vendor_assigned' => 1,
+  'in_transit' || 'on_the_way' || 'arrived' || 'in_progress' => 2,
+  'delivered' ||
+  'completed' ||
+  'partially_completed' ||
+  'partially_cancelled' => 3,
+  'cancelled' || 'canceled' || 'rejected' => null,
+  _ => 0,
+};
 
 /// Date as dd/mm/yyyy in local time, or "Not scheduled".
 String formatBookingDate(DateTime? value) {
   if (value == null) return 'Not scheduled';
-  final local = value.toLocal();
-  return '${local.day.toString().padLeft(2, '0')}/'
-      '${local.month.toString().padLeft(2, '0')}/${local.year}';
+  return formatCompactDate(value);
 }
+
+String formatBookingDateTime(DateTime? value) =>
+    value == null ? 'Not scheduled' : formatCompactDateTime(value);
 
 /// Customer-facing text for a normalized payment status.
 String bookingPaymentLabel(String status) => switch (status) {
-      'cod' => 'Cash on delivery • Payment due at delivery',
-      'paid' => 'Paid successfully',
-      'failed' => 'Failed • Please contact support to retry payment',
-      'cancelled' => 'Cancelled',
-      'pending' => 'Pending confirmation',
-      _ => status.replaceAll('_', ' '),
-    };
+  'cod' => 'Cash on delivery • Payment due at delivery',
+  'paid' => 'Paid successfully',
+  'failed' => 'Failed • Please contact support to retry payment',
+  'cancelled' => 'Cancelled',
+  'pending' => 'Pending confirmation',
+  _ => status.replaceAll('_', ' '),
+};

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../core/formatting/date_time_format.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../core/design_system/design_system.dart';
@@ -39,9 +41,7 @@ class LiveFleetMap extends StatelessWidget {
   Widget build(BuildContext context) {
     if (vehicle == null && destination == null && onTap == null) {
       return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: context.colors.softSurfaceGradient,
-        ),
+        decoration: BoxDecoration(gradient: context.colors.softSurfaceGradient),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -63,7 +63,8 @@ class LiveFleetMap extends StatelessWidget {
     }
 
     final mapResolver = resolver ?? MapProviderResolver.instance;
-    final center = initialCenter ??
+    final center =
+        initialCenter ??
         vehicle ??
         destination ??
         const LatLng(13.0827, 80.2707);
@@ -115,7 +116,7 @@ class LiveFleetMap extends StatelessWidget {
       if (status != null && status!.isNotEmpty) 'Status: $status',
       if (timeline.isNotEmpty) 'Progress: ${timeline.join(', ')}',
       if (lastUpdated != null)
-        'Last location update: ${lastUpdated!.toIso8601String()}',
+        'Last location update: ${formatCompactDateTime(lastUpdated!)}',
     ];
     return parts.join('. ');
   }

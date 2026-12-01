@@ -60,9 +60,8 @@ class AdminDashboardScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpace.sm),
                     Text(
                       'Welcome back, ${userName.trim().isEmpty ? 'Admin' : userName.trim()}.',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: context.colors.onHero,
-                      ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(color: context.colors.onHero),
                     ),
                     const SizedBox(height: AppSpace.xs),
                     Text(
@@ -76,7 +75,7 @@ class AdminDashboardScreen extends ConsumerWidget {
               ),
             const SizedBox(height: AppSpace.xl),
             Text(
-              'Network overview',
+              'Business overview',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpace.md),

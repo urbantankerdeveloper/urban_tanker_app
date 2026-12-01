@@ -295,18 +295,45 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final isCustomer = role == WorkspaceRole.customer;
     final tabs = tabsForRole(role);
     final displayName = user.name.trim();
-    final appBarTitle = role != WorkspaceRole.customer && displayName.isNotEmpty
-        ? displayName
-        : titleForRole(role);
+    final firstName = displayName.isEmpty
+        ? 'User'
+        : displayName.split(RegExp(r'\s+')).first;
+    final profilePhotoUrl = ref
+        .watch(profileSelfieProvider)
+        .when(data: (url) => url, loading: () => null, error: (_, __) => null);
     return Scaffold(
       appBar: AppBar(
-        title: Text(appBarTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Row(
+          children: [
+            if (isCustomer)
+              Semantics(
+                label: 'Open profile for $firstName',
+                button: true,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _showCustomerProfile,
+                  child: AppAvatar(name: user.name, imageUrl: profilePhotoUrl),
+                ),
+              )
+            else
+              AppAvatar(name: user.name, imageUrl: profilePhotoUrl),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Text(
+                firstName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Home',
-            onPressed: _goHome,
-            icon: const Icon(Icons.home_outlined),
-          ),
+          if (_index != 0)
+            IconButton(
+              tooltip: 'Home',
+              onPressed: _goHome,
+              icon: const Icon(Icons.home_outlined),
+            ),
           _notificationBell(),
         ],
       ),
@@ -394,7 +421,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       onBook: _services.isEmpty ? null : _createBooking,
       onOpenBookings: () => _selectPage(ShellPage.bookings),
       onOpenAccount: () => _selectPage(ShellPage.account),
-      onViewProfile: _showCustomerProfile,
     ),
     ShellPage.bookings => BookingsScreen(
       onBookAgain: (booking) => _createBooking(previousBooking: booking),

@@ -125,7 +125,7 @@ class _DispatchAssignmentScreenState
                           ),
                           const SizedBox(height: AppSpace.sm),
                           Text(
-                            '${formatBookingDate(order.scheduledFor)} • '
+                            '${formatBookingDateTime(order.scheduledFor)} • '
                             '₹${order.amountRupees.toStringAsFixed(2)}',
                           ),
                         ],

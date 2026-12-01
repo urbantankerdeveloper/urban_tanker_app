@@ -375,16 +375,26 @@ class _AdminSalesReportPanelState extends ConsumerState<AdminSalesReportPanel> {
               ],
             ),
             const SizedBox(height: AppSpace.lg),
-            SizedBox(
-              height: AppSize.reportChartHeight,
-              width: double.infinity,
-              child: CustomPaint(
-                painter: BarPainter(
-                  values: values,
-                  color: context.colors.primary,
+            if (values.any((value) => value > 0))
+              SurfaceCard(
+                padding: EdgeInsets.zero,
+                child: SizedBox(
+                  height: AppSize.reportChartHeight,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: BarPainter(
+                      values: values,
+                      color: context.colors.primary,
+                      gridColor: context.colors.hairline,
+                    ),
+                  ),
                 ),
+              )
+            else
+              const EmptyState(
+                icon: Icons.bar_chart_outlined,
+                title: 'No sales in this period.',
               ),
-            ),
             const SizedBox(height: AppSpace.lg),
             Text('BREAKDOWN', style: Theme.of(context).textTheme.labelSmall),
             const SizedBox(height: AppSpace.sm),
@@ -874,6 +884,7 @@ class _RevenueReportState extends ConsumerState<_RevenueReport> {
                   painter: BarPainter(
                     values: values,
                     color: context.colors.primary,
+                    gridColor: context.colors.hairline,
                   ),
                 ),
               ),
@@ -887,14 +898,27 @@ class _RevenueReportState extends ConsumerState<_RevenueReport> {
 
 /// One bar per value, scaled to the largest. Drawn without a chart package.
 class BarPainter extends CustomPainter {
-  const BarPainter({required this.values, required this.color});
+  const BarPainter({
+    required this.values,
+    required this.color,
+    required this.gridColor,
+  });
 
   final List<double> values;
   final Color color;
+  final Color gridColor;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.isEmpty) return;
     final max = values.fold<double>(0, (a, b) => b > a ? b : a);
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+    for (var line = 0; line <= 4; line++) {
+      final y = size.height * line / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
     if (max <= 0) return;
     final slot = size.width / values.length;
     final barWidth = values.length == 1 ? slot : slot * 0.6;
@@ -914,7 +938,9 @@ class BarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BarPainter oldDelegate) =>
-      oldDelegate.values != values || oldDelegate.color != color;
+      oldDelegate.values != values ||
+      oldDelegate.color != color ||
+      oldDelegate.gridColor != gridColor;
 }
 
 /// Registered vendor accounts, collapsed by default.

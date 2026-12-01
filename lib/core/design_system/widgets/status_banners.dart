@@ -8,7 +8,7 @@ import '../motion.dart';
 import '../tokens.dart';
 import 'surfaces.dart';
 
-/// Slim glass pill shown at the top of the page while the device is offline.
+/// Compact surface shown at the top of the page while the device is offline.
 /// Behavior is unchanged from the original banner: it listens to
 /// connectivity and appears only when there is no network.
 class ConnectivityBanner extends StatefulWidget {
@@ -117,10 +117,13 @@ class _BannerPill extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: Padding(
-        padding:
-            const EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.sm, AppSpace.lg, 0),
-        child: GlassCard(
-          radius: AppRadius.pillBorder,
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.lg,
+          AppSpace.sm,
+          AppSpace.lg,
+          0,
+        ),
+        child: SurfaceCard(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpace.lg,
             vertical: AppSpace.sm,
@@ -132,7 +135,13 @@ class _BannerPill extends StatelessWidget {
               Expanded(
                 child: Text(
                   message,
-                  style: TextStyle(color: tone.fg, fontWeight: FontWeight.w600),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: tone.fg,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ],

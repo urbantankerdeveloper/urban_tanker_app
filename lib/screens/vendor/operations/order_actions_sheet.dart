@@ -10,6 +10,7 @@ import '../../../app/providers.dart';
 import '../../../core/design_system/design_system.dart';
 import '../../../models/vendor.dart';
 import '../../../services/api_client.dart';
+import '../../../services/display_labels.dart';
 import '../../../services/friendly_error.dart';
 import '../../../services/photo_permissions.dart';
 import '../../../services/temporary_photo.dart';
@@ -120,7 +121,8 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet> {
             ),
             const SizedBox(height: AppSpace.sm),
             Text(order.address, style: theme.textTheme.bodyLarge),
-            if (order.cancellationReason?.trim().isNotEmpty == true) ...[
+            if (isCancelledOrderStatus(order.status) &&
+                order.cancellationReason?.trim().isNotEmpty == true) ...[
               const SizedBox(height: AppSpace.md),
               Text(
                 'Cancellation reason: ${order.cancellationReason}',
