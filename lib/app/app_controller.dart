@@ -480,6 +480,7 @@ class AppController extends ChangeNotifier {
 
   /// Shows the sign-in screen immediately. Remote cleanup is best effort.
   Future<void> signOut() async {
+    if (roleViewSwitched) await stopRoleSwitch();
     busy = true;
     final queue = _offlineQueue;
     if (queue != null) await queue.bindUser(null);

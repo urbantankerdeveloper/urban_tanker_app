@@ -107,7 +107,10 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp>
       home: controller.isSignedIn
           ? controller.requiresSelfie
               ? SelfieCaptureScreen(controller: controller)
-              : HomeShell(controller: controller)
+              : HomeShell(
+                  key: ValueKey(controller.activeRole),
+                  controller: controller,
+                )
           : AuthScreen(controller: controller),
     );
   }
