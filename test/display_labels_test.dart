@@ -7,6 +7,19 @@ import 'package:urban_tanker_app/screens/common/coordinate_picker_field.dart';
 import 'package:urban_tanker_app/services/display_labels.dart';
 
 void main() {
+  test('service codes render as names without leaking service IDs', () {
+    expect(displayServiceName('water_tanker'), 'Water tanker');
+    expect(displayServiceName('emergency_water'), 'Emergency water');
+    expect(
+      displayServiceName({'service_code': 'water_tanker'}),
+      'Water tanker',
+    );
+    expect(
+      displayServiceName('008d8f6e-7e2c-4c28-9c9b-e6b47bf9f885'),
+      'Service name unavailable',
+    );
+  });
+
   test('assignment details prefer names and never expose entity IDs', () {
     final order = {
       'vendor_id': 'vendor-123',

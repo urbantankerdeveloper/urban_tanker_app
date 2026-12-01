@@ -267,10 +267,16 @@ Future<void> showOrderDetails(
     }
   }
   if (!context.mounted) return;
+  final status = detailsOrder['status']?.toString() ?? '';
   final details = <String, dynamic>{
     'Reference': detailsOrder['reference'] ?? 'Order',
-    'Status': detailsOrder['status'] ?? '—',
-    'Service': detailsOrder['service_code'] ?? '—',
+    'Status': status.isEmpty ? '—' : StatusChip.statusLabel(status),
+    'Service': displayServiceName(
+      detailsOrder['service_name'] ??
+          detailsOrder['serviceName'] ??
+          detailsOrder['service'] ??
+          detailsOrder['service_code'],
+    ),
     'Location': displayLocationLabel(
       candidates: [detailsOrder['address_text'], detailsOrder['location']],
       hasCoordinates:
