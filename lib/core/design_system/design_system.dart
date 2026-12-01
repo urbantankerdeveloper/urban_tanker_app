@@ -15,6 +15,7 @@ export 'widgets/app_list_row.dart';
 export 'widgets/app_scaffold.dart';
 export 'widgets/app_snack.dart';
 export 'widgets/app_state_view.dart';
+export 'widgets/business_summary_card.dart';
 export 'widgets/brand_backdrop.dart';
 export 'widgets/brand_logo.dart';
 export 'widgets/oval_guide.dart';

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:urban_tanker_app/app/auth_feature_flags.dart';
 import 'package:urban_tanker_app/app/providers.dart';
-import 'package:urban_tanker_app/core/design_system/new_ui_theme.dart';
+import 'package:urban_tanker_app/core/design_system/design_system.dart';
 import 'package:urban_tanker_app/screens/dispatcher/dispatch_home_screen.dart';
 import 'package:urban_tanker_app/services/api_client.dart';
 
@@ -81,6 +82,10 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+    expect(
+      find.byType(BusinessSummaryCard),
+      AuthFeatureFlags.richUi ? findsOneWidget : findsNothing,
+    );
     expect(api.requestedStatuses, [
       'pending_vendor',
       'vendor_assigned',

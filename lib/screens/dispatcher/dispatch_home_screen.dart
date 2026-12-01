@@ -38,26 +38,36 @@ class DispatcherHomeScreen extends ConsumerWidget {
             AppPageInsets.standard,
           ),
           children: [
-            GradientCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Dispatch overview',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: context.colors.onHero,
+            if (AuthFeatureFlags.richUi)
+              BusinessSummaryCard(
+                title: 'Dispatch overview',
+                value:
+                    '${value.awaitingAssignment + value.vendorAssigned + value.enRoute}',
+                detail:
+                    '${value.awaitingAssignment} awaiting · ${value.vendorAssigned} assigned · ${value.enRoute} en route',
+                icon: Icons.local_shipping_outlined,
+              )
+            else
+              GradientCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Dispatch overview',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: context.colors.onHero,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
-                    'Current order workload and delivery progress.',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: context.colors.onHero,
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      'Current order workload and delivery progress.',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: context.colors.onHero,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: AppSpace.xl),
             LayoutBuilder(
               builder: (context, constraints) {

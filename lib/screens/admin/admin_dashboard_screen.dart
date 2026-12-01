@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/auth_feature_flags.dart';
 import '../../app/providers.dart';
 import '../../core/design_system/design_system.dart';
 import '../../models/workspace_navigation.dart';
@@ -36,33 +37,43 @@ class AdminDashboardScreen extends ConsumerWidget {
             AppPageInsets.standard,
           ),
           children: [
-            GradientCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'THE WHOLE NETWORK. ONE CLEAR VIEW.',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.colors.onHero.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpace.sm),
-                  Text(
+            if (AuthFeatureFlags.richUi)
+              BusinessSummaryCard(
+                title:
                     'Welcome back, ${userName.trim().isEmpty ? 'Admin' : userName.trim()}.',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: context.colors.onHero,
+                value: '${data.activeOrderCount}',
+                detail:
+                    'Active orders · ${data.pendingPartnerApplications} applications to review',
+                icon: Icons.dashboard_outlined,
+              )
+            else
+              GradientCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'THE WHOLE NETWORK. ONE CLEAR VIEW.',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.colors.onHero.withValues(alpha: 0.8),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: AppSpace.xs),
-                  Text(
-                    'Bookings, approvals and business performance at a glance.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.colors.onHero,
+                    const SizedBox(height: AppSpace.sm),
+                    Text(
+                      'Welcome back, ${userName.trim().isEmpty ? 'Admin' : userName.trim()}.',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: context.colors.onHero,
+                      ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      'Bookings, approvals and business performance at a glance.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.colors.onHero,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
             const SizedBox(height: AppSpace.xl),
             Text(
               'Network overview',
@@ -188,8 +199,8 @@ class AdminDashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpace.sm),
             _DashboardAction(
-              icon: Icons.account_balance_wallet_outlined,
-              title: 'Finance & partners',
+              icon: Icons.receipt_long_outlined,
+              title: 'Payments & partners',
               subtitle: 'Review payouts, coupons and partner activity.',
               onTap: () => onOpenOperations(
                 const OperationsFocus(OperationsSection.finance),

@@ -401,6 +401,10 @@ void main() {
     expect(_statValue(tester, 'Needs action'), '2');
     expect(_statValue(tester, 'In progress'), '1');
     expect(_statValue(tester, 'Completed'), '2');
+    expect(
+      find.byType(BusinessSummaryCard),
+      AuthFeatureFlags.richUi ? findsOneWidget : findsNothing,
+    );
     expect(find.text('5 of 5 orders'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

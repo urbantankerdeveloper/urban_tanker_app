@@ -95,6 +95,15 @@ class _VendorOperationsScreenState
                 onRetry: () => ref.invalidate(vendorProfileProvider),
               ),
             ),
+          if (AuthFeatureFlags.richUi)
+            BusinessSummaryCard(
+              title: 'Order workload',
+              value:
+                  '${_count(items, _needsActionStatuses) + _count(items, _inProgressStatuses)}',
+              detail:
+                  '${_count(items, _needsActionStatuses)} need action · ${_count(items, _inProgressStatuses)} in progress',
+              icon: Icons.local_shipping_outlined,
+            ),
           Row(
             children: [
               Expanded(
