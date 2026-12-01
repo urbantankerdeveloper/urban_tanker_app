@@ -13,6 +13,7 @@ import '../../profile_dialog.dart';
 import '../../admin/admin_access_requests_screen.dart';
 import '../../admin/admin_settings_screen.dart';
 import 'appearance.dart';
+import '../../admin/admin_role_switcher.dart';
 
 /// Menu tab for vendor, dispatcher and admin. Replaces the old drawer: the
 /// role's destinations, notifications, security, appearance and sign out.
@@ -89,6 +90,21 @@ class MenuScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: openProfile,
               ),
+              if (role == WorkspaceRole.admin)
+                FutureBuilder<Map<String, bool>>(
+                  future: controller.api.adminRoleFeatureFlags(),
+                  builder: (context, snapshot) {
+                    if (snapshot.data?['adminRoleSwitcher'] != true) {
+                      return const SizedBox.shrink();
+                    }
+                    return AppListRow(
+                      leading: const Icon(Icons.swap_horiz),
+                      title: 'View as',
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => showAdminRoleSwitcher(context, controller),
+                    );
+                  },
+                ),
               AppListRow(
                 leading: _NotificationIcon(notifications: notifications),
                 title: 'Notifications',
@@ -162,6 +178,21 @@ class MenuScreen extends ConsumerWidget {
                 title: 'My profile',
                 trailing: const Icon(Icons.chevron_right),
                 onTap: openProfile,
+              ),
+            if (role == WorkspaceRole.admin)
+              FutureBuilder<Map<String, bool>>(
+                future: controller.api.adminRoleFeatureFlags(),
+                builder: (context, snapshot) {
+                  if (snapshot.data?['adminRoleSwitcher'] != true) {
+                    return const SizedBox.shrink();
+                  }
+                  return AppListRow(
+                    leading: const Icon(Icons.swap_horiz),
+                    title: 'View as',
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => showAdminRoleSwitcher(context, controller),
+                  );
+                },
               ),
             if (role == WorkspaceRole.admin)
               AppListRow(

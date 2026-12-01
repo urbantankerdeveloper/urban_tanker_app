@@ -18,6 +18,10 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   List<Map<String, dynamic>> _users = const [];
+  List<Map<String, dynamic>> _roleUsers = const [];
+  List<Map<String, dynamic>> _roleChanges = const [];
+  bool _roleManagementEnabled = false;
+  bool _showRoleHistory = false;
   bool _loading = true;
   String? _error;
   String? _busyId;
@@ -35,9 +39,30 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     });
     try {
       final users = await widget.controller.api.adminUsers();
+      final flags = await widget.controller.api.adminRoleFeatureFlags();
+      var roleUsers = <Map<String, dynamic>>[];
+      var roleChanges = <Map<String, dynamic>>[];
+      final roleManagementEnabled = flags['adminRoleManagement'] == true;
+      if (roleManagementEnabled) {
+        final roleUserPage = await widget.controller.api.roleFeatureUsers(
+          page: 1,
+        );
+        final history = await widget.controller.api.roleChanges(page: 1);
+        roleUsers = (roleUserPage['rows'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+        roleChanges = (history['rows'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      }
       if (!mounted) return;
       setState(() {
         _users = users;
+        _roleUsers = roleUsers;
+        _roleChanges = roleChanges;
+        _roleManagementEnabled = roleManagementEnabled;
         _loading = false;
       });
     } catch (error) {
@@ -185,6 +210,301 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   List<Map<String, dynamic>> get _rejectedUsers =>
       _users.where((user) => user['status'] == 'rejected').toList();
 
+  Future<void> _undoRoleChange(Map<String, dynamic> row) async {
+    final undoUntil = DateTime.tryParse(row['undo_until']?.toString() ?? '');
+    if (undoUntil == null || !DateTime.now().isBefore(undoUntil)) {
+      showAppSnack(
+        context,
+        'The 24-hour undo period has expired.',
+        variant: AppSnackVariant.error,
+      );
+      return;
+    }
+    final credentialController = TextEditingController();
+    final credential = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Verify your identity'),
+        content: TextField(
+          controller: credentialController,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Password'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(credentialController.text),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    credentialController.dispose();
+    if (credential == null || credential.isEmpty || !mounted) return;
+    try {
+      final reauth = await widget.controller.api.roleFeatureReauth(
+        purpose: 'role-change-undo',
+        method: 'password',
+        credential: credential,
+      );
+      final proof = reauth['reauthProof']?.toString();
+      if (proof == null || proof.isEmpty) {
+        throw StateError('Identity verification failed.');
+      }
+      await widget.controller.api.undoRoleChange(
+        changeId: row['id'].toString(),
+        reauthProof: proof,
+        expectedVersion: (row['version_after'] as num?)?.toInt() ?? 1,
+      );
+      await _load();
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'The role change was undone.',
+        variant: AppSnackVariant.success,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        friendlyError(error),
+        variant: AppSnackVariant.error,
+      );
+    }
+  }
+
+  Future<void> _showRoleChangeWizard(Map<String, dynamic> user) async {
+    final id = user['id']?.toString() ?? '';
+    final name = user['name']?.toString() ?? 'User';
+    if (id.isEmpty || id == widget.controller.user?.id) return;
+
+    final newRole = await showAppBottomSheet<String>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Change role',
+            style: Theme.of(sheetContext).textTheme.titleLarge,
+          ),
+          const SizedBox(height: AppSpace.sm),
+          Text('Choose a role for $name'),
+          for (final role in const [
+            'customer',
+            'vendor',
+            'dispatcher',
+            'admin',
+          ])
+            AppListRow(
+              title: role[0].toUpperCase() + role.substring(1),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(sheetContext).pop(role),
+            ),
+        ],
+      ),
+    );
+    if (newRole == null || !mounted) return;
+
+    Map<String, dynamic> preview;
+    try {
+      preview = await widget.controller.api.roleChangePreview(
+        id: id,
+        newRole: newRole,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        friendlyError(error),
+        variant: AppSnackVariant.error,
+      );
+      return;
+    }
+    if (!mounted) return;
+    final openOrders =
+        (preview['openOrders'] as List<dynamic>? ?? const []).length;
+    final pendingPayments =
+        (preview['pendingPayments'] as List<dynamic>? ?? const []).length;
+    if (openOrders > 0 || pendingPayments > 0) {
+      showAppSnack(
+        context,
+        'This user has open work. Reassign it before changing their role.',
+        variant: AppSnackVariant.error,
+      );
+      return;
+    }
+
+    final reasonController = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reason'),
+        content: TextField(
+          controller: reasonController,
+          maxLines: 3,
+          minLines: 3,
+          decoration: const InputDecoration(hintText: 'Required reason'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(reasonController.text),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    reasonController.dispose();
+    if (reason == null || reason.trim().length < 3 || !mounted) return;
+
+    final method = await showAppBottomSheet<String>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppListRow(
+            title: 'Password',
+            onTap: () => Navigator.of(sheetContext).pop('password'),
+          ),
+          AppListRow(
+            title: 'MPIN',
+            onTap: () => Navigator.of(sheetContext).pop('mpin'),
+          ),
+        ],
+      ),
+    );
+    if (method == null || !mounted) return;
+
+    final credentialController = TextEditingController();
+    final credential = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Verify your identity'),
+        content: TextField(
+          controller: credentialController,
+          obscureText: true,
+          keyboardType: method == 'mpin'
+              ? TextInputType.number
+              : TextInputType.visiblePassword,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(credentialController.text),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    credentialController.dispose();
+    if (credential == null || credential.isEmpty || !mounted) return;
+
+    String identityConfirmation = '';
+    if (user['role'] == 'admin' || newRole == 'admin') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Confirm admin role change'),
+          content: Text(
+            "Type the user's name or phone to confirm this admin role change.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final identityController = TextEditingController();
+      identityConfirmation =
+          await showDialog<String>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: const Text('Name or phone'),
+              content: TextField(controller: identityController),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.of(dialogContext).pop(identityController.text),
+                  child: const Text('Confirm'),
+                ),
+              ],
+            ),
+          ) ??
+          '';
+      identityController.dispose();
+      if (identityConfirmation.isEmpty) return;
+    } else {
+      final confirmed = await showAppConfirmDialog(
+        context,
+        title: 'Change role?',
+        message: 'Change $name to $newRole?',
+        confirmLabel: 'Change role',
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    try {
+      final reauth = await widget.controller.api.roleFeatureReauth(
+        purpose: 'role-change',
+        method: method,
+        credential: credential,
+      );
+      final proof = reauth['reauthProof']?.toString();
+      if (proof == null || proof.isEmpty) {
+        throw StateError('Identity verification failed.');
+      }
+      await widget.controller.api.changeUserRole(
+        id: id,
+        newRole: newRole,
+        reason: reason.trim(),
+        reauthProof: proof,
+        expectedVersion:
+            (preview['version'] as num?)?.toInt() ??
+            (user['version'] as num?)?.toInt() ??
+            1,
+        identityConfirmation: identityConfirmation,
+      );
+      await _load();
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        "The user's role has been changed.",
+        variant: AppSnackVariant.success,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        friendlyError(error),
+        variant: AppSnackVariant.error,
+      );
+    }
+  }
+
   Widget _section(
     String title,
     List<Map<String, dynamic>> users, {
@@ -268,6 +588,79 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 AppPageInsets.standard,
               ),
               children: [
+                if (_roleManagementEnabled) ...[
+                  SurfaceCard(
+                    child: Wrap(
+                      spacing: AppSpace.sm,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Users'),
+                          selected: !_showRoleHistory,
+                          onSelected: (_) =>
+                              setState(() => _showRoleHistory = false),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Role changes'),
+                          selected: _showRoleHistory,
+                          onSelected: (_) =>
+                              setState(() => _showRoleHistory = true),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  if (!_showRoleHistory)
+                    if (_roleUsers.isEmpty)
+                      const EmptyState(
+                        icon: Icons.people_outline,
+                        title: 'No users found.',
+                      )
+                    else
+                      for (final user in _roleUsers) ...[
+                        if (user['id']?.toString() !=
+                            widget.controller.user?.id)
+                          SurfaceCard(
+                            padding: EdgeInsets.zero,
+                            child: AppListRow(
+                              title: user['name']?.toString() ?? 'User',
+                              subtitle:
+                                  '${user['role'] ?? 'customer'} · ${user['status'] ?? 'active'}',
+                              trailing: TextButton(
+                                onPressed: () => _showRoleChangeWizard(user),
+                                child: const Text('Change role'),
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: AppSpace.sm),
+                      ]
+                  else if (_roleChanges.isEmpty)
+                    const EmptyState(
+                      icon: Icons.history,
+                      title: 'No role changes.',
+                    )
+                  else
+                    for (final row in _roleChanges) ...[
+                      SurfaceCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${row['from_role']} → ${row['to_role']}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            Text(row['reason']?.toString() ?? ''),
+                            if (row['undone_at'] == null)
+                              TextButton(
+                                onPressed: () => _undoRoleChange(row),
+                                child: const Text('Undo role change'),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.sm),
+                    ],
+                  const SizedBox(height: AppSpace.lg),
+                ],
                 if (_approvedAdmins.isEmpty && _rejectedUsers.isEmpty)
                   const EmptyState(
                     icon: Icons.admin_panel_settings_outlined,

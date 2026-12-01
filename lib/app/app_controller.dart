@@ -48,6 +48,12 @@ class AppController extends ChangeNotifier {
   bool biometricPromptOffered = false;
   bool pendingUnlockSetup = false;
   bool pendingMpinReset = false;
+  bool roleViewSwitched = false;
+  String? roleViewSwitchId;
+  DateTime? roleViewExpiresAt;
+  WorkspaceRole activeRole = WorkspaceRole.customer;
+  bool adminRoleSwitcherEnabled = false;
+  bool adminRoleManagementEnabled = false;
   DateTime? _backgroundedAt;
   String? phoneOtpChallengeId;
   PhoneOtpChannel? phoneOtpChannel;
@@ -399,6 +405,79 @@ class AppController extends ChangeNotifier {
     });
   }
 
+  Future<void> startRoleSwitch({
+    required WorkspaceRole targetRole,
+    required String method,
+    required String credential,
+  }) async {
+    if (roleViewSwitched) {
+      throw StateError('Switch back from the active role view first.');
+    }
+    if (user?.role != WorkspaceRole.admin) {
+      throw StateError(
+        'Only an approved, active admin can use role switching.',
+      );
+    }
+    await _run(() async {
+      final reauth = await api.roleFeatureReauth(
+        purpose: 'role-switch',
+        method: method,
+        credential: credential,
+      );
+      final proof = reauth['reauthProof']?.toString();
+      if (proof == null || proof.isEmpty) {
+        throw StateError('Identity verification failed.');
+      }
+      final result = await api.roleSwitchStart(
+        targetRole: targetRole.name,
+        reauthProof: proof,
+      );
+      final accessToken = result['accessToken']?.toString();
+      final switchId = result['switchId']?.toString();
+      final expiresAt = DateTime.tryParse(
+        result['expiresAt']?.toString() ?? '',
+      );
+      if (accessToken == null || switchId == null || expiresAt == null) {
+        throw StateError('The role view could not be started.');
+      }
+      await api.setTransientAccessToken(accessToken);
+      roleViewSwitched = true;
+      roleViewSwitchId = switchId;
+      roleViewExpiresAt = expiresAt;
+      activeRole = targetRole;
+      realtime?.dispose();
+      realtime = RealtimeService(
+        socketUrl: apiSocketUrl,
+        readToken: api.readAccessToken,
+      )..connect((_, __) {});
+      successMessage = 'You are now viewing as ${targetRole.name}.';
+    });
+  }
+
+  Future<void> stopRoleSwitch({bool expired = false}) async {
+    if (!roleViewSwitched) return;
+    await _run(() async {
+      final result = await api.roleSwitchStop();
+      final accessToken = result['accessToken']?.toString();
+      await api.clearTransientAccessToken();
+      roleViewSwitched = false;
+      roleViewSwitchId = null;
+      roleViewExpiresAt = null;
+      activeRole = WorkspaceRole.admin;
+      if (accessToken != null && accessToken.isNotEmpty) {
+        await api.saveAccessToken(accessToken);
+      }
+      realtime?.dispose();
+      realtime = RealtimeService(
+        socketUrl: apiSocketUrl,
+        readToken: api.readAccessToken,
+      )..connect((_, __) {});
+      successMessage = expired
+          ? 'The role view expired. You are back in your admin session.'
+          : 'You are back in your admin session.';
+    });
+  }
+
   /// Shows the sign-in screen immediately. Remote cleanup is best effort.
   Future<void> signOut() async {
     busy = true;
@@ -411,6 +490,10 @@ class AppController extends ChangeNotifier {
     }
     realtime?.dispose();
     realtime = null;
+    roleViewSwitched = false;
+    roleViewSwitchId = null;
+    roleViewExpiresAt = null;
+    activeRole = user?.role ?? WorkspaceRole.customer;
     user = null;
     sessionLocked = false;
     notifyListeners();
@@ -557,6 +640,7 @@ class AppController extends ChangeNotifier {
 
   void _setSession(AuthResult result) {
     user = result.user;
+    activeRole = result.user.role;
     final savedTheme = themeModeFromName(result.user.themeMode);
     if (savedTheme != null) {
       themeMode = savedTheme;

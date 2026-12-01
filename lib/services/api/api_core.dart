@@ -24,15 +24,15 @@ class ApiCore {
     List<Duration> retryDelays = _defaultRetryDelays,
     Duration readCacheTtl = _defaultReadCacheTtl,
     DateTime Function()? clock,
-  })  : _client = client,
-        _storage = storage,
-        _tokenReader = tokenReader,
-        _getTimeout = getTimeout,
-        _requestTimeout = requestTimeout,
-        _getRetryBudget = getRetryBudget,
-        _retryDelays = retryDelays,
-        _readCacheTtl = readCacheTtl,
-        _clock = clock ?? DateTime.now;
+  }) : _client = client,
+       _storage = storage,
+       _tokenReader = tokenReader,
+       _getTimeout = getTimeout,
+       _requestTimeout = requestTimeout,
+       _getRetryBudget = getRetryBudget,
+       _retryDelays = retryDelays,
+       _readCacheTtl = readCacheTtl,
+       _clock = clock ?? DateTime.now;
 
   static const _defaultGetTimeout = Duration(seconds: 8);
   static const _defaultRequestTimeout = Duration(seconds: 20);
@@ -68,17 +68,24 @@ class ApiCore {
   final _readCache = <String, _CachedResponse>{};
   final _inflightGetRequests = <String, Future<http.Response>>{};
   Future<String?>? _refreshOperation;
+  String? _transientAccessToken;
   int _readCacheGeneration = 0;
 
-  Future<void> saveAccessToken(String token) => _storage.write(
-        key: 'urban_tanker_access_token',
-        value: token,
-      );
+  Future<void> setTransientAccessToken(String token) async {
+    _transientAccessToken = token;
+    invalidateReadCache();
+  }
 
-  Future<void> saveRefreshToken(String token) => _storage.write(
-        key: 'urban_tanker_refresh_token',
-        value: token,
-      );
+  Future<void> clearTransientAccessToken() async {
+    _transientAccessToken = null;
+    invalidateReadCache();
+  }
+
+  Future<void> saveAccessToken(String token) =>
+      _storage.write(key: 'urban_tanker_access_token', value: token);
+
+  Future<void> saveRefreshToken(String token) =>
+      _storage.write(key: 'urban_tanker_refresh_token', value: token);
 
   Future<void> clearTokens() async {
     await _storage.delete(key: 'urban_tanker_access_token');
@@ -96,7 +103,8 @@ class ApiCore {
     final key = _cacheKey(path);
     final requestKeys = _readCache.keys
         .where(
-            (requestKey) => requestKey == key || requestKey.startsWith('$key?'))
+          (requestKey) => requestKey == key || requestKey.startsWith('$key?'),
+        )
         .toList();
     for (final requestKey in requestKeys) {
       _readCache.remove(requestKey);
@@ -108,10 +116,8 @@ class ApiCore {
   }
 
   /// Keeps the signed-in user profile in secure storage, not SharedPreferences.
-  Future<void> saveSessionUser(Map<String, dynamic> user) => _storage.write(
-        key: 'urban_tanker_session_user',
-        value: jsonEncode(user),
-      );
+  Future<void> saveSessionUser(Map<String, dynamic> user) =>
+      _storage.write(key: 'urban_tanker_session_user', value: jsonEncode(user));
 
   Future<Map<String, dynamic>?> readSessionUser() async {
     final raw = await _storage.read(key: 'urban_tanker_session_user');
@@ -126,12 +132,14 @@ class ApiCore {
 
   /// Removes the tokens and the stored user profile.
   Future<void> clearSession() async {
+    _transientAccessToken = null;
     await clearTokens();
     await _storage.delete(key: 'urban_tanker_session_user');
   }
 
-  Future<String?> readAccessToken() =>
-      _storage.read(key: 'urban_tanker_access_token');
+  Future<String?> readAccessToken() async =>
+      _transientAccessToken ??
+      await _storage.read(key: 'urban_tanker_access_token');
 
   Future<String?> readRefreshToken() =>
       _storage.read(key: 'urban_tanker_refresh_token');
@@ -145,7 +153,8 @@ class ApiCore {
     bool retry = true,
     Duration? timeout,
   }) {
-    final requestTimeout = timeout ??
+    final requestTimeout =
+        timeout ??
         (method.toUpperCase() == 'GET' ? _getTimeout : _requestTimeout);
     final uri = Uri.parse('$baseUrl$path');
     final cacheKey = _cacheKey(path);
@@ -256,11 +265,9 @@ class ApiCore {
     final seconds = int.tryParse(header.trim());
     if (seconds != null) return seconds.clamp(0, 86400).toInt();
     try {
-      return HttpDate.parse(header)
-          .difference(_clock())
-          .inSeconds
-          .clamp(0, 86400)
-          .toInt();
+      return HttpDate.parse(
+        header,
+      ).difference(_clock()).inSeconds.clamp(0, 86400).toInt();
     } on FormatException {
       return null;
     }
@@ -269,8 +276,7 @@ class ApiCore {
   Future<http.Response> sendRequest(
     http.BaseRequest request, {
     Duration timeout = const Duration(seconds: 20),
-  }) =>
-      _sendRequest(request, timeout: timeout, logSlowRequest: true);
+  }) => _sendRequest(request, timeout: timeout, logSlowRequest: true);
 
   Future<http.Response> _sendRequest(
     http.BaseRequest request, {
@@ -288,12 +294,7 @@ class ApiCore {
       return response;
     } finally {
       if (logSlowRequest) {
-        _logSlowRequest(
-          request.method,
-          request.url,
-          stopwatch,
-          statusCode,
-        );
+        _logSlowRequest(request.method, request.url, stopwatch, statusCode);
       }
     }
   }
@@ -305,8 +306,9 @@ class ApiCore {
     int? statusCode,
   ) {
     if (!kDebugMode || stopwatch.elapsed < _slowRequestThreshold) return;
-    final result =
-        statusCode == null ? 'without a response' : '(HTTP $statusCode)';
+    final result = statusCode == null
+        ? 'without a response'
+        : '(HTTP $statusCode)';
     debugPrint(
       'Slow HTTP request: $method ${uri.path} $result '
       'in ${stopwatch.elapsed.inMilliseconds}ms',
@@ -333,7 +335,10 @@ class ApiCore {
       stopwatch: stopwatch,
     );
 
-    if (response.statusCode == 401 && retry && path != '/auth/mobile-refresh') {
+    if (response.statusCode == 401 &&
+        retry &&
+        path != '/auth/mobile-refresh' &&
+        _transientAccessToken == null) {
       final refreshTimeout = method.toUpperCase() == 'GET'
           ? _getRetryBudget - stopwatch.elapsed
           : null;
@@ -367,8 +372,9 @@ class ApiCore {
           if (retryAfter is num) {
             bodyRetryAfterSeconds = retryAfter.toInt().clamp(0, 86400).toInt();
           } else if (retryAfter is String) {
-            bodyRetryAfterSeconds =
-                int.tryParse(retryAfter)?.clamp(0, 86400).toInt();
+            bodyRetryAfterSeconds = int.tryParse(
+              retryAfter,
+            )?.clamp(0, 86400).toInt();
           }
           if (decoded['error'] is String) {
             message = decoded['error'] as String;
@@ -381,9 +387,9 @@ class ApiCore {
               for (final entry in fieldErrors.entries) {
                 if (entry.value is List) {
                   messages.addAll(
-                    (entry.value as List)
-                        .whereType<String>()
-                        .map((detail) => '${entry.key}: $detail'),
+                    (entry.value as List).whereType<String>().map(
+                      (detail) => '${entry.key}: $detail',
+                    ),
                   );
                 }
               }
@@ -402,7 +408,7 @@ class ApiCore {
         code: code,
         retryAfterSeconds:
             _retryAfterSeconds(response.headers['retry-after']) ??
-                bodyRetryAfterSeconds,
+            bodyRetryAfterSeconds,
       );
     }
 
@@ -421,14 +427,15 @@ class ApiCore {
     required Stopwatch stopwatch,
   }) async {
     final isGet = method.toUpperCase() == 'GET';
-    for (var attempt = 0;; attempt++) {
+    for (var attempt = 0; ; attempt++) {
       final canRetry = isGet && attempt < _retryDelays.length;
       final remainingBudget = _getRetryBudget - stopwatch.elapsed;
       if (isGet && remainingBudget <= Duration.zero) {
         throw TimeoutException('GET request exceeded its retry time budget.');
       }
-      final attemptTimeout =
-          isGet && remainingBudget < timeout ? remainingBudget : timeout;
+      final attemptTimeout = isGet && remainingBudget < timeout
+          ? remainingBudget
+          : timeout;
       try {
         final response = await _sendOnce(
           method,
@@ -480,11 +487,7 @@ class ApiCore {
     } else {
       httpRequest.body = body == null ? '' : jsonEncode(body);
     }
-    return _sendRequest(
-      httpRequest,
-      timeout: timeout,
-      logSlowRequest: false,
-    );
+    return _sendRequest(httpRequest, timeout: timeout, logSlowRequest: false);
   }
 
   Future<String?> _refreshAccessToken({Duration? timeout}) {
@@ -494,8 +497,9 @@ class ApiCore {
     }
     final operation = _performRefresh(timeout: timeout);
     _refreshOperation = operation;
-    final sharedOperation =
-        operation.whenComplete(() => _refreshOperation = null);
+    final sharedOperation = operation.whenComplete(
+      () => _refreshOperation = null,
+    );
     return timeout == null ? sharedOperation : sharedOperation.timeout(timeout);
   }
 

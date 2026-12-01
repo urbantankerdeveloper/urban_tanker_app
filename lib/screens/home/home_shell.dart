@@ -39,6 +39,7 @@ import 'shell/notification_routing.dart';
 import 'shell/realtime_notice_listener.dart';
 import 'shell/role_tabs.dart';
 import 'shell/unlock_offer.dart';
+import '../admin/admin_role_switcher.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({required this.controller, super.key});
@@ -60,8 +61,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   StreamSubscription<RealtimeEvent>? _realtimeSubscription;
   final _operationsFocus = ValueNotifier<OperationsFocus?>(null);
 
-  WorkspaceRole get role =>
-      widget.controller.user?.role ?? WorkspaceRole.customer;
+  WorkspaceRole get role => widget.controller.activeRole;
 
   @override
   void initState() {
@@ -302,6 +302,22 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       appBar: AppBar(
         title: Text(appBarTitle, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (user.role == WorkspaceRole.admin)
+            FutureBuilder<Map<String, bool>>(
+              future: widget.controller.api.adminRoleFeatureFlags(),
+              builder: (context, snapshot) {
+                if (snapshot.data?['adminRoleSwitcher'] != true ||
+                    widget.controller.roleViewSwitched) {
+                  return const SizedBox.shrink();
+                }
+                return IconButton(
+                  tooltip: 'View as another role',
+                  onPressed: () =>
+                      showAdminRoleSwitcher(context, widget.controller),
+                  icon: const Icon(Icons.swap_horiz),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Home',
             onPressed: _goHome,
@@ -312,6 +328,8 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       ),
       body: Column(
         children: [
+          if (widget.controller.roleViewSwitched)
+            RoleViewBanner(controller: widget.controller),
           Expanded(
             child: RealtimeNoticeListener(
               events: widget.controller.realtime?.events,

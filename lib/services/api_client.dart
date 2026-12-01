@@ -115,6 +115,11 @@ class ApiClient implements ApiTransport {
 
   Future<String?> readAccessToken() => _core.readAccessToken();
 
+  Future<void> setTransientAccessToken(String token) =>
+      _core.setTransientAccessToken(token);
+
+  Future<void> clearTransientAccessToken() => _core.clearTransientAccessToken();
+
   Future<String?> readRefreshToken() => _core.readRefreshToken();
 
   /// Revokes the refresh token on the server. Callers ignore failures.
@@ -900,6 +905,74 @@ class ApiClient implements ApiTransport {
 
   Future<Map<String, bool>> adminRoleFeatureFlags() =>
       _admin.adminRoleFeatureFlags();
+
+  Future<Map<String, dynamic>> roleFeatureReauth({
+    required String purpose,
+    required String method,
+    required String credential,
+  }) => _admin.roleFeatureReauth(
+    purpose: purpose,
+    method: method,
+    credential: credential,
+  );
+
+  Future<Map<String, dynamic>> roleSwitchStart({
+    required String targetRole,
+    required String reauthProof,
+  }) =>
+      _admin.roleSwitchStart(targetRole: targetRole, reauthProof: reauthProof);
+
+  Future<Map<String, dynamic>> roleSwitchStop() => _admin.roleSwitchStop();
+
+  Future<Map<String, dynamic>> roleSwitchStatus() => _admin.roleSwitchStatus();
+
+  Future<Map<String, dynamic>> roleFeatureUsers({
+    String search = '',
+    String? role,
+    String? status,
+    int page = 1,
+  }) => _admin.roleFeatureUsers(
+    search: search,
+    role: role,
+    status: status,
+    page: page,
+  );
+
+  Future<Map<String, dynamic>> roleChangePreview({
+    required String id,
+    required String newRole,
+  }) => _admin.roleChangePreview(id: id, newRole: newRole);
+
+  Future<Map<String, dynamic>> changeUserRole({
+    required String id,
+    required String newRole,
+    required String reason,
+    required String reauthProof,
+    required int expectedVersion,
+    String identityConfirmation = '',
+  }) => _admin.changeUserRole(
+    id: id,
+    newRole: newRole,
+    reason: reason,
+    reauthProof: reauthProof,
+    expectedVersion: expectedVersion,
+    identityConfirmation: identityConfirmation,
+  );
+
+  Future<Map<String, dynamic>> roleChanges({int page = 1}) =>
+      _admin.roleChanges(page: page);
+
+  Future<Map<String, dynamic>> undoRoleChange({
+    required String changeId,
+    required String reauthProof,
+    required int expectedVersion,
+    String identityConfirmation = '',
+  }) => _admin.undoRoleChange(
+    changeId: changeId,
+    reauthProof: reauthProof,
+    expectedVersion: expectedVersion,
+    identityConfirmation: identityConfirmation,
+  );
 
   Future<List<Map<String, dynamic>>> adminUsers() => _admin.adminUsers();
 

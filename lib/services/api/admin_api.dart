@@ -35,6 +35,135 @@ class AdminApi {
     return {for (final name in names) name: decoded[name] as bool};
   }
 
+  Future<Map<String, dynamic>> roleFeatureReauth({
+    required String purpose,
+    required String method,
+    required String credential,
+  }) async {
+    final response = await _api.request(
+      'POST',
+      '/admin/role-feature-reauth',
+      body: {'purpose': purpose, 'method': method, 'credential': credential},
+      retry: false,
+    );
+    return mapResponse(response, 'role feature re-authentication');
+  }
+
+  Future<Map<String, dynamic>> roleSwitchStart({
+    required String targetRole,
+    required String reauthProof,
+  }) async {
+    final response = await _api.request(
+      'POST',
+      '/admin/role-switch/start',
+      body: {'targetRole': targetRole, 'reauthProof': reauthProof},
+      retry: false,
+    );
+    return mapResponse(response, 'role switch');
+  }
+
+  Future<Map<String, dynamic>> roleSwitchStop() async {
+    final response = await _api.request(
+      'POST',
+      '/admin/role-switch/stop',
+      body: const {},
+      retry: false,
+    );
+    return mapResponse(response, 'role switch stop');
+  }
+
+  Future<Map<String, dynamic>> roleSwitchStatus() async {
+    final response = await _api.request(
+      'GET',
+      '/admin/role-switch/status',
+      retry: false,
+    );
+    return mapResponse(response, 'role switch status');
+  }
+
+  Future<Map<String, dynamic>> roleFeatureUsers({
+    String search = '',
+    String? role,
+    String? status,
+    int page = 1,
+  }) async {
+    final params = <String, String>{'page': '$page', 'pageSize': '25'};
+    if (search.isNotEmpty) params['search'] = search;
+    if (role != null) params['role'] = role;
+    if (status != null) params['status'] = status;
+    final response = await _api.request(
+      'GET',
+      '/admin/users?${Uri(queryParameters: params).query}',
+      retry: false,
+    );
+    return mapResponse(response, 'role-managed users');
+  }
+
+  Future<Map<String, dynamic>> roleChangePreview({
+    required String id,
+    required String newRole,
+  }) async {
+    final response = await _api.request(
+      'GET',
+      '/admin/users/${Uri.encodeComponent(id)}/role-change/preview?newRole=${Uri.encodeComponent(newRole)}',
+      retry: false,
+    );
+    return mapResponse(response, 'role change preview');
+  }
+
+  Future<Map<String, dynamic>> changeUserRole({
+    required String id,
+    required String newRole,
+    required String reason,
+    required String reauthProof,
+    required int expectedVersion,
+    String identityConfirmation = '',
+  }) async {
+    final response = await _api.request(
+      'POST',
+      '/admin/users/${Uri.encodeComponent(id)}/role-change',
+      body: {
+        'newRole': newRole,
+        'reason': reason,
+        'reauthProof': reauthProof,
+        'confirm': true,
+        'expectedVersion': expectedVersion,
+        'identityConfirmation': identityConfirmation,
+      },
+      retry: false,
+    );
+    return mapResponse(response, 'role change');
+  }
+
+  Future<Map<String, dynamic>> roleChanges({int page = 1}) async {
+    final response = await _api.request(
+      'GET',
+      '/admin/role-changes?page=$page&pageSize=50',
+      retry: false,
+    );
+    return mapResponse(response, 'role change history');
+  }
+
+  Future<Map<String, dynamic>> undoRoleChange({
+    required String changeId,
+    required String reauthProof,
+    required int expectedVersion,
+    String identityConfirmation = '',
+  }) async {
+    final response = await _api.request(
+      'POST',
+      '/admin/role-changes/${Uri.encodeComponent(changeId)}/undo',
+      body: {
+        'reauthProof': reauthProof,
+        'confirm': true,
+        'expectedVersion': expectedVersion,
+        'identityConfirmation': identityConfirmation,
+      },
+      retry: false,
+    );
+    return mapResponse(response, 'undo role change');
+  }
+
   Future<List<Map<String, dynamic>>> adminUsers() async {
     final response = await _api.request('GET', '/admin-access/admins');
     final decoded = decodeBody(response);
