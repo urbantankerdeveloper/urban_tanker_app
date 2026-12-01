@@ -12,7 +12,7 @@ class NotificationApi {
     final path = switch (role) {
       'vendor' => '/vendor/notifications',
       'admin' => '/admin/notifications',
-      'dispatcher' => '/admin/notifications',
+      'dispatcher' => '/dispatcher/notifications',
       'customer' => '/customer/notifications',
       _ => throw UnsupportedError(
           'Notifications are not available for the $role workspace yet.',
@@ -36,7 +36,9 @@ class NotificationApi {
   Future<void> markNotificationRead(String role, String id) async {
     final prefix = role == 'vendor'
         ? '/vendor'
-        : role == 'dispatcher' || role == 'admin'
+        : role == 'dispatcher'
+            ? '/dispatcher'
+            : role == 'admin'
             ? '/admin'
             : '/customer';
     await _api.request('PATCH', '$prefix/notifications/$id/read');
@@ -47,12 +49,13 @@ class NotificationApi {
   }
 
   Future<void> markAllNotificationsRead(String role) async {
-    if (role != 'customer') {
+    if (role != 'customer' && role != 'dispatcher') {
       throw UnsupportedError(
         'Mark all as read is not available for the $role workspace.',
       );
     }
-    await _api.request('PATCH', '/customer/notifications/read-all');
+    final prefix = role == 'dispatcher' ? '/dispatcher' : '/customer';
+    await _api.request('PATCH', '$prefix/notifications/read-all');
   }
 
   Future<void> registerDevice({

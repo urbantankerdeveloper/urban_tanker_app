@@ -268,7 +268,10 @@ final vendorPayoutsProvider = FutureProvider.autoDispose<List<VendorPayout>>((
 final vendorOfflineMutationsProvider =
     FutureProvider.autoDispose<List<VendorOfflineMutation>>((ref) {
       ref.watch(sessionUserIdProvider);
-      return ref.watch(apiProvider).vendorOfflineMutations();
+      ref.watch(
+        appControllerProvider.select((controller) => controller.offlineQueue.revision),
+      );
+      return ref.read(appControllerProvider).vendorOfflineMutations();
     });
 
 final adminHealthProvider = FutureProvider.autoDispose<Map<String, dynamic>>((

@@ -571,22 +571,26 @@ class VendorApi {
   }
 
   Future<VendorOfflineMutation> queueVendorMutation({
+    String? id,
     required String mutationType,
     required String entityType,
     String? entityId,
     required Map<String, dynamic> payload,
   }) async {
-    final duplicate = await _findDuplicateOfflineMutation(
-      mutationType: mutationType,
-      entityType: entityType,
-      entityId: entityId,
-      payload: payload,
-    );
-    if (duplicate != null) return duplicate;
+    if (id == null) {
+      final duplicate = await _findDuplicateOfflineMutation(
+        mutationType: mutationType,
+        entityType: entityType,
+        entityId: entityId,
+        payload: payload,
+      );
+      if (duplicate != null) return duplicate;
+    }
     final response = await _api.request(
       'POST',
       '/vendor/offline-mutations',
       body: {
+        if (id != null) 'id': id,
         'mutationType': mutationType,
         'entityType': entityType,
         if (entityId != null) 'entityId': entityId,
@@ -632,6 +636,18 @@ class VendorApi {
     final decoded = decodeBody(response);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('The mutation retry response was invalid.');
+    }
+    return VendorOfflineMutation.fromJson(decoded);
+  }
+
+  Future<VendorOfflineMutation> replayVendorMutation(String id) async {
+    final response = await _api.request(
+      'POST',
+      '/vendor/offline-mutations/$id/replay',
+    );
+    final decoded = decodeBody(response);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('The mutation replay response was invalid.');
     }
     return VendorOfflineMutation.fromJson(decoded);
   }

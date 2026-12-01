@@ -38,9 +38,8 @@ class _RecordingApiClient extends ApiClient {
 }
 
 class _VendorUploadApiClient extends ApiClient {
-  _VendorUploadApiClient({
-    required super.client,
-  }) : super(baseUrl: 'https://example.test/api');
+  _VendorUploadApiClient({required super.client})
+    : super(baseUrl: 'https://example.test/api');
 
   @override
   Future<http.Response> request(
@@ -84,6 +83,46 @@ void main() {
 
     expect(result.refreshToken, 'refresh-token');
   });
+
+  test(
+    'dispatcher notifications use the dispatcher-scoped inbox routes',
+    () async {
+      final api = _RecordingApiClient();
+
+      await api.markNotificationRead('dispatcher', 'notice-1');
+      expect(api.requestPath, '/dispatcher/notifications/notice-1/read');
+
+      await api.markAllNotificationsRead('dispatcher');
+      expect(api.requestPath, '/dispatcher/notifications/read-all');
+    },
+  );
+
+  test(
+    'offline vendor status updates carry a stable client mutation id',
+    () async {
+      final api = _RecordingApiClient();
+
+      await api.queueVendorMutation(
+        id: 'c0000000-0000-4000-8000-000000000001',
+        mutationType: 'order_transition',
+        entityType: 'booking',
+        entityId: 'b0000000-0000-4000-8000-000000000001',
+        payload: {
+          'action': 'status',
+          'status': 'en_route',
+          'expectedStatus': 'accepted',
+        },
+      );
+
+      expect(api.requestPath, '/vendor/offline-mutations');
+      expect(api.requestBody?['id'], 'c0000000-0000-4000-8000-000000000001');
+      expect(api.requestBody?['payload'], {
+        'action': 'status',
+        'status': 'en_route',
+        'expectedStatus': 'accepted',
+      });
+    },
+  );
 
   test('booking responses map server delivery fields', () {
     final booking = Booking.fromJson({
@@ -138,13 +177,17 @@ void main() {
 
   test('booking payment status normalizes COD and captured values', () {
     expect(
-      Booking.fromJson({'id': '1', 'payment_status': 'cod'})
-          .normalizedPaymentStatus,
+      Booking.fromJson({
+        'id': '1',
+        'payment_status': 'cod',
+      }).normalizedPaymentStatus,
       'cod',
     );
     expect(
-      Booking.fromJson({'id': '2', 'payment_status': 'captured'})
-          .normalizedPaymentStatus,
+      Booking.fromJson({
+        'id': '2',
+        'payment_status': 'captured',
+      }).normalizedPaymentStatus,
       'paid',
     );
   });
@@ -205,9 +248,9 @@ void main() {
 
   test('workspace navigation exposes role-specific grouped destinations', () {
     expect(
-      workspaceNavigationForRole(WorkspaceRole.admin)
-          .map((group) => group.title)
-          .toList(),
+      workspaceNavigationForRole(
+        WorkspaceRole.admin,
+      ).map((group) => group.title).toList(),
       [
         'Bookings & dispatch',
         'People & fleet',
@@ -216,15 +259,15 @@ void main() {
       ],
     );
     expect(
-      workspaceNavigationForRole(WorkspaceRole.vendor)
-          .map((group) => group.title)
-          .toList(),
+      workspaceNavigationForRole(
+        WorkspaceRole.vendor,
+      ).map((group) => group.title).toList(),
       ['Orders & support', 'Services & team', 'Earnings'],
     );
     expect(
-      workspaceNavigationForRole(WorkspaceRole.dispatcher)
-          .map((group) => group.title)
-          .toList(),
+      workspaceNavigationForRole(
+        WorkspaceRole.dispatcher,
+      ).map((group) => group.title).toList(),
       ['Dispatch operations', 'Reports & alerts'],
     );
     expect(workspaceNavigationForRole(WorkspaceRole.customer), isEmpty);
@@ -232,30 +275,31 @@ void main() {
 
   test('notifications group by local day, newest first, undated last', () {
     final now = DateTime(2026, 11, 3, 10);
-    NotificationItem item(String id, DateTime? createdAt,
-            {bool read = false}) =>
-        NotificationItem.fromJson({
-          'id': id,
-          'title': 'Update $id',
-          'created_at': createdAt?.toUtc().toIso8601String(),
-          if (read) 'read_at': '2026-11-03T00:00:00Z',
-        });
+    NotificationItem item(
+      String id,
+      DateTime? createdAt, {
+      bool read = false,
+    }) => NotificationItem.fromJson({
+      'id': id,
+      'title': 'Update $id',
+      'created_at': createdAt?.toUtc().toIso8601String(),
+      if (read) 'read_at': '2026-11-03T00:00:00Z',
+    });
 
-    final groups = groupNotificationsByDay(
-      [
-        item('today-1', DateTime(2026, 11, 3, 9)),
-        item('yesterday-1', DateTime(2026, 11, 2, 22), read: true),
-        item('today-2', DateTime(2026, 11, 3, 7)),
-        item('older-1', DateTime(2026, 10, 27, 12)),
-        item('undated-1', null),
-      ],
-      now: now,
-    );
+    final groups = groupNotificationsByDay([
+      item('today-1', DateTime(2026, 11, 3, 9)),
+      item('yesterday-1', DateTime(2026, 11, 2, 22), read: true),
+      item('today-2', DateTime(2026, 11, 3, 7)),
+      item('older-1', DateTime(2026, 10, 27, 12)),
+      item('undated-1', null),
+    ], now: now);
 
-    expect(
-      groups.map((group) => group.title),
-      ['Today', 'Yesterday', '27 Oct 2026', 'Earlier'],
-    );
+    expect(groups.map((group) => group.title), [
+      'Today',
+      'Yesterday',
+      '27 Oct 2026',
+      'Earlier',
+    ]);
     expect(groups.first.items.map((item) => item.id), ['today-1', 'today-2']);
     expect(groups[1].unreadItems, isEmpty);
     expect(groups.last.items.map((item) => item.id), ['undated-1']);
@@ -361,63 +405,67 @@ void main() {
     expect((body['services'] as List).single['phone'], isNull);
   });
 
-  test('booking submission sends combined services to the quote endpoint',
-      () async {
-    final api = _RecordingApiClient();
+  test(
+    'booking submission sends combined services to the quote endpoint',
+    () async {
+      final api = _RecordingApiClient();
 
-    await api.createBooking(
-      paymentMethod: 'cod',
-      serviceId: 'water_tanker',
-      capacity: '5000',
-      location: '12 Main Street',
-      deliveryDate: '2026-10-25',
-      services: const [
-        BookingServiceDetails(
-          serviceId: 'water_tanker',
-          quantity: '5000',
-          details: 'Potable water',
-        ),
-        BookingServiceDetails(
-          serviceId: 'tank_cleaning',
-          quantity: '2 tanks',
-          details: 'Rooftop tanks',
-        ),
-      ],
-    );
+      await api.createBooking(
+        paymentMethod: 'cod',
+        serviceId: 'water_tanker',
+        capacity: '5000',
+        location: '12 Main Street',
+        deliveryDate: '2026-10-25',
+        services: const [
+          BookingServiceDetails(
+            serviceId: 'water_tanker',
+            quantity: '5000',
+            details: 'Potable water',
+          ),
+          BookingServiceDetails(
+            serviceId: 'tank_cleaning',
+            quantity: '2 tanks',
+            details: 'Rooftop tanks',
+          ),
+        ],
+      );
 
-    expect(api.requestPath, '/customer/orders/quote');
-    expect(api.requestBody?['services'], hasLength(2));
-    expect(
-      (api.requestBody?['services'] as List<Map<String, dynamic>>)
-          .last['details'],
-      'Rooftop tanks',
-    );
-  });
+      expect(api.requestPath, '/customer/orders/quote');
+      expect(api.requestBody?['services'], hasLength(2));
+      expect(
+        (api.requestBody?['services'] as List<Map<String, dynamic>>)
+            .last['details'],
+        'Rooftop tanks',
+      );
+    },
+  );
 
-  test('single-service booking retains legacy fields and structured detail',
-      () {
-    final body = buildBookingRequestBody(
-      serviceId: 'water_tanker',
-      capacity: '5000',
-      location: '12 Main Street',
-      deliveryDate: '2026-10-25',
-      paymentMethod: 'cod',
-      services: const [
-        BookingServiceDetails(
-          serviceId: 'water_tanker',
-          quantity: '5000',
-          details: 'Potable water',
-        ),
-      ],
-    );
+  test(
+    'single-service booking retains legacy fields and structured detail',
+    () {
+      final body = buildBookingRequestBody(
+        serviceId: 'water_tanker',
+        capacity: '5000',
+        location: '12 Main Street',
+        deliveryDate: '2026-10-25',
+        paymentMethod: 'cod',
+        services: const [
+          BookingServiceDetails(
+            serviceId: 'water_tanker',
+            quantity: '5000',
+            details: 'Potable water',
+          ),
+        ],
+      );
 
-    expect(body['serviceId'], 'water_tanker');
-    expect(body['services'], hasLength(1));
-    expect(
-      (body['services'] as List<Map<String, dynamic>>).single['details'],
-      'Potable water',
-    );
-  });
+      expect(body['serviceId'], 'water_tanker');
+      expect(body['services'], hasLength(1));
+      expect(
+        (body['services'] as List<Map<String, dynamic>>).single['details'],
+        'Potable water',
+      );
+    },
+  );
 
   test('booking response retains structured per-service details', () {
     final booking = Booking.fromJson({
@@ -658,14 +706,8 @@ void main() {
       VendorOrder.fromJson({'status': 'Assigned'}).status,
       'vendor_assigned',
     );
-    expect(
-      VendorOrder.fromJson({'status': 'En route'}).status,
-      'en_route',
-    );
-    expect(
-      VendorOrder.fromJson({'status': 'Rejected'}).status,
-      'cancelled',
-    );
+    expect(VendorOrder.fromJson({'status': 'En route'}).status, 'en_route');
+    expect(VendorOrder.fromJson({'status': 'Rejected'}).status, 'cancelled');
   });
 
   test('vendor orders keep assigned vehicle and driver ids', () {

@@ -6,8 +6,8 @@ import '../../../core/design_system/design_system.dart';
 import '../../../models/vendor.dart';
 import '../../../services/friendly_error.dart';
 
-/// Saved update records that the server could not apply. They are shown here
-/// and can be discarded. Failed actions are never replayed automatically.
+/// Saved status updates are replayed when connectivity returns. Conflicts can
+/// be retried manually after the vendor reviews the current order status.
 class SavedUpdatesCard extends ConsumerStatefulWidget {
   const SavedUpdatesCard({super.key});
 
@@ -21,10 +21,7 @@ class _SavedUpdatesCardState extends ConsumerState<SavedUpdatesCard> {
   Future<void> _discard(VendorOfflineMutation mutation) async {
     setState(() => _processing.add(mutation.id));
     try {
-      await ref
-          .read(appControllerProvider)
-          .api
-          .discardVendorMutation(mutation.id);
+      await ref.read(appControllerProvider).discardVendorMutation(mutation.id);
       ref
         ..invalidate(vendorOfflineMutationsProvider)
         ..invalidate(vendorOrdersProvider);
@@ -48,6 +45,33 @@ class _SavedUpdatesCardState extends ConsumerState<SavedUpdatesCard> {
     }
   }
 
+  Future<void> _retry(VendorOfflineMutation mutation) async {
+    setState(() => _processing.add(mutation.id));
+    try {
+      await ref.read(appControllerProvider).retryVendorMutation(mutation.id);
+      ref
+        ..invalidate(vendorOfflineMutationsProvider)
+        ..invalidate(vendorOrdersProvider);
+      if (mounted) {
+        showAppSnack(
+          context,
+          'Saved update retry completed.',
+          variant: AppSnackVariant.success,
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnack(
+          context,
+          'Could not replay saved update: $error',
+          variant: AppSnackVariant.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _processing.remove(mutation.id));
+    }
+  }
+
   Future<void> _confirmDiscard(VendorOfflineMutation mutation) async {
     final confirmed = await showAppConfirmDialog(
       context,
@@ -63,6 +87,9 @@ class _SavedUpdatesCardState extends ConsumerState<SavedUpdatesCard> {
   @override
   Widget build(BuildContext context) {
     final mutations = ref.watch(vendorOfflineMutationsProvider);
+    final queueError = ref.watch(
+      appControllerProvider.select((controller) => controller.offlineQueueError),
+    );
     final theme = Theme.of(context);
     return SurfaceCard(
       padding: EdgeInsets.zero,
@@ -77,7 +104,7 @@ class _SavedUpdatesCardState extends ConsumerState<SavedUpdatesCard> {
             style: theme.textTheme.titleMedium,
           ),
           subtitle: Text(
-            'Server logs only; failed actions are not auto-replayed.',
+            queueError ?? 'Status updates replay when online; conflicts need review.',
             style: theme.textTheme.bodySmall,
           ),
           children: [
@@ -106,12 +133,25 @@ class _SavedUpdatesCardState extends ConsumerState<SavedUpdatesCard> {
                                 '${item.entityId == null ? '' : ' ${item.entityId}'}',
                             subtitle: item.lastError ??
                                 item.status.replaceAll('_', ' '),
-                            trailing: IconButton(
-                              tooltip: 'Discard',
-                              onPressed: _processing.contains(item.id)
-                                  ? null
-                                  : () => _confirmDiscard(item),
-                              icon: const Icon(Icons.delete_outline),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.status == 'conflict')
+                                  IconButton(
+                                    tooltip: 'Review and retry',
+                                    onPressed: _processing.contains(item.id)
+                                        ? null
+                                        : () => _retry(item),
+                                    icon: const Icon(Icons.refresh),
+                                  ),
+                                IconButton(
+                                  tooltip: 'Discard',
+                                  onPressed: _processing.contains(item.id)
+                                      ? null
+                                      : () => _confirmDiscard(item),
+                                  icon: const Icon(Icons.delete_outline),
+                                ),
+                              ],
                             ),
                           ),
                       ],

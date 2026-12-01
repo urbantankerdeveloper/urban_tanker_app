@@ -1,14 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_feature_flags.dart';
 import '../models/account.dart';
 import '../models/session.dart';
+import '../models/vendor.dart';
 import '../services/api_base.dart';
 import '../services/api_client.dart';
+import '../services/background_location_tracking_service.dart';
+import '../services/vendor_offline_queue_service.dart';
 import '../services/biometric_auth_service.dart';
 import '../services/email_rules.dart';
 import '../services/friendly_error.dart';
@@ -62,11 +66,17 @@ class AppController extends ChangeNotifier {
   int? errorStatusCode;
   String? errorMessage;
   String? successMessage;
+  String? offlineQueueError;
   late final PushNotificationService pushNotifications =
       PushNotificationService(
         api: api,
         appId: const String.fromEnvironment('ONESIGNAL_APP_ID'),
       );
+  late final BackgroundLocationTrackingService locationTracking =
+      BackgroundLocationTrackingService(api: api, onChanged: notifyListeners);
+  VendorOfflineQueueService? _offlineQueue;
+  VendorOfflineQueueService get offlineQueue => _offlineQueue ??=
+      VendorOfflineQueueService(api: api, onChanged: notifyListeners);
 
   bool get isSignedIn => user != null;
 
@@ -392,6 +402,13 @@ class AppController extends ChangeNotifier {
   /// Shows the sign-in screen immediately. Remote cleanup is best effort.
   Future<void> signOut() async {
     busy = true;
+    final queue = _offlineQueue;
+    if (queue != null) await queue.bindUser(null);
+    try {
+      await locationTracking.stop();
+    } catch (error) {
+      if (kDebugMode) debugPrint('Location tracking stop failed: $error');
+    }
     realtime?.dispose();
     realtime = null;
     user = null;
@@ -546,6 +563,16 @@ class AppController extends ChangeNotifier {
       unawaited(_preferences.setString('theme_mode', savedTheme.name));
     }
     final userId = result.user.id;
+    if (result.user.role == WorkspaceRole.vendor && userId != null) {
+      unawaited(_bindVendorQueue(userId));
+    } else if (_offlineQueue != null) {
+      unawaited(_bindVendorQueue(null));
+    }
+    if (result.user.role == WorkspaceRole.vendor && userId != null) {
+      unawaited(locationTracking.restoreForUser(userId));
+    } else {
+      unawaited(_stopLocationTrackingBestEffort());
+    }
     if (userId != null) {
       unawaited(pushNotifications.identify(userId));
     }
@@ -561,6 +588,99 @@ class AppController extends ChangeNotifier {
     errorMessage = null;
     successMessage = null;
     notifyListeners();
+  }
+
+  Future<void> startVendorLocationTracking({
+    required String bookingId,
+    String? fulfilmentId,
+  }) async {
+    final current = user;
+    final userId = current?.id;
+    if (current?.role != WorkspaceRole.vendor || userId == null) {
+      throw StateError('Sign in as a vendor to share delivery location.');
+    }
+    await locationTracking.start(
+      userId: userId,
+      bookingId: bookingId,
+      fulfilmentId: fulfilmentId,
+    );
+  }
+
+  Future<void> stopVendorLocationTracking({String? bookingId}) =>
+      _stopVendorLocationTracking(bookingId: bookingId);
+
+  Future<void> _stopVendorLocationTracking({String? bookingId}) async {
+    try {
+      await locationTracking.stop(bookingId: bookingId);
+    } catch (error) {
+      locationTracking.lastError =
+          'Tracking stopped, but its saved state could not be cleared: $error';
+      notifyListeners();
+      if (kDebugMode) debugPrint('Location tracking cleanup failed: $error');
+    }
+  }
+
+  Future<VendorStatusUpdateResult> queueVendorOrderStatus({
+    required String orderId,
+    required String expectedStatus,
+    required String status,
+    String? fulfilmentId,
+  }) => offlineQueue.enqueueStatusTransition(
+    orderId: orderId,
+    expectedStatus: expectedStatus,
+    status: status,
+    fulfilmentId: fulfilmentId,
+  );
+
+  Future<void> retryVendorMutation(String id) => offlineQueue.retry(id);
+
+  Future<void> discardVendorMutation(String id) => offlineQueue.discard(id);
+
+  Future<List<VendorOfflineMutation>> vendorOfflineMutations() async {
+    final local = offlineQueue.visibleMutations;
+    List<VendorOfflineMutation> remote;
+    try {
+      remote = await api.vendorOfflineMutations();
+      if (offlineQueueError != null) {
+        offlineQueueError = null;
+        notifyListeners();
+      }
+    } catch (error) {
+      if (local.isEmpty) rethrow;
+      offlineQueueError = 'Server queue unavailable: $error';
+      notifyListeners();
+      return local;
+    }
+    final visible = {
+      for (final item in remote)
+        if (item.status != 'applied' && item.status != 'discarded')
+          item.id: item,
+      for (final item in local) item.id: item,
+    };
+    return visible.values.toList();
+  }
+
+  Future<void> _bindVendorQueue(String? userId) async {
+    try {
+      await offlineQueue.bindUser(userId);
+    } catch (error) {
+      if (kDebugMode) debugPrint('Offline queue restore failed: $error');
+    }
+  }
+
+  Future<void> _stopLocationTrackingBestEffort() async {
+    try {
+      await locationTracking.stop();
+    } catch (error) {
+      if (kDebugMode) debugPrint('Location tracking stop failed: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    final queue = _offlineQueue;
+    if (queue != null) unawaited(queue.dispose());
+    super.dispose();
   }
 
   Future<void> _run(Future<void> Function() operation) async {

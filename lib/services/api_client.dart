@@ -808,11 +808,13 @@ class ApiClient implements ApiTransport {
       _vendor.vendorOfflineMutations();
 
   Future<VendorOfflineMutation> queueVendorMutation({
+    String? id,
     required String mutationType,
     required String entityType,
     String? entityId,
     required Map<String, dynamic> payload,
   }) => _vendor.queueVendorMutation(
+    id: id,
     mutationType: mutationType,
     entityType: entityType,
     entityId: entityId,
@@ -821,6 +823,9 @@ class ApiClient implements ApiTransport {
 
   Future<VendorOfflineMutation> retryVendorMutation(String id) =>
       _vendor.retryVendorMutation(id);
+
+  Future<VendorOfflineMutation> replayVendorMutation(String id) =>
+      _vendor.replayVendorMutation(id);
 
   Future<void> discardVendorMutation(String id) =>
       _vendor.discardVendorMutation(id);

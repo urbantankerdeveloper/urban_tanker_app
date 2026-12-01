@@ -13,9 +13,10 @@ import '../../../services/api_client.dart';
 import '../../../services/friendly_error.dart';
 import '../../../services/photo_permissions.dart';
 import '../../../services/temporary_photo.dart';
+import '../../../services/vendor_offline_queue_service.dart';
 
 /// Actions for one vendor order: assign a vehicle and driver, accept, move the
-/// order along, share live location, reject, and verify delivery.
+/// order along, share background location, reject, and verify delivery.
 class OrderActionsSheet extends ConsumerStatefulWidget {
   const OrderActionsSheet({
     required this.order,
@@ -33,46 +34,19 @@ class OrderActionsSheet extends ConsumerStatefulWidget {
   ConsumerState<OrderActionsSheet> createState() => _OrderActionsSheetState();
 }
 
-class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
-    with WidgetsBindingObserver {
+class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet> {
   String? selectedVehicle;
   String? selectedDriver;
   bool _saving = false;
-  bool _sharingLocation = false;
-  bool _locationUpdatePending = false;
-  String? _locationStatus;
-  StreamSubscription<Position>? _locationSubscription;
-  Timer? _locationTimer;
-  Position? _latestPosition;
-
-  /// Location is sent at most once per interval; only the latest fix is kept.
-  static const _locationInterval = Duration(seconds: 15);
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     if (widget.startWithReject) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _reject(context, ref);
       });
     }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
-      if (_sharingLocation) _stopLocationSharing();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _locationTimer?.cancel();
-    _locationSubscription?.cancel();
-    super.dispose();
   }
 
   @override
@@ -98,6 +72,23 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
         assignableDrivers.any((item) => item.id == assignedDriverId)
         ? assignedDriverId
         : null;
+    final showsLocationControls = [
+      'en_route',
+      'arrived',
+    ].contains(order.status);
+    final locationState = showsLocationControls
+        ? ref.watch(
+            appControllerProvider.select(
+              (controller) => (
+                active: controller.locationTracking.isTracking(
+                  order.id,
+                  fulfilmentId: order.fulfilmentId,
+                ),
+                message: controller.locationTracking.statusMessage,
+              ),
+            ),
+          )
+        : (active: false, message: 'Background location sharing is stopped.');
     selectedVehicle ??=
         currentVehicleId ??
         (assignableVehicles.isEmpty ? null : assignableVehicles.first.id);
@@ -254,22 +245,26 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
             if (['en_route', 'arrived'].contains(order.status)) ...[
               const SizedBox(height: AppSpace.md),
               SecondaryButton(
-                label: _sharingLocation
-                    ? 'Stop sharing location'
-                    : 'Share live location',
-                icon: _sharingLocation
+                label: locationState.active
+                    ? 'Stop background tracking'
+                    : 'Start background tracking',
+                icon: locationState.active
                     ? Icons.location_off_outlined
                     : Icons.my_location,
                 onPressed: _saving
                     ? null
-                    : _sharingLocation
-                    ? _stopLocationSharing
+                    : locationState.active
+                    ? () => _stopLocationSharing(ref)
                     : _startLocationSharing,
               ),
               const SizedBox(height: AppSpace.xs),
               Text(
-                _locationStatus ??
-                    'Location is shared only while this screen is open.',
+                locationState.active
+                    ? locationState.message
+                    : locationState.message ==
+                          'Background location sharing is stopped.'
+                    ? 'Shares location every 30 seconds in the background until delivery completion, cancellation or sign-out.'
+                    : locationState.message,
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -328,123 +323,30 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
   }
 
   Future<void> _startLocationSharing() async {
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      if (!mounted) return;
-      await showAppPermissionDialog(
-        context,
-        message: 'Turn on location services to share your location.',
-        onOpenSettings: () {
-          unawaited(Geolocator.openLocationSettings());
-        },
-      );
-      return;
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      if (permission == LocationPermission.deniedForever) {
-        if (!mounted) return;
+    try {
+      await ref
+          .read(appControllerProvider)
+          .startVendorLocationTracking(
+            bookingId: widget.order.id,
+            fulfilmentId: widget.order.fulfilmentId,
+          );
+    } catch (error) {
+      if (mounted) {
         await showAppPermissionDialog(
           context,
-          message:
-              'Allow location access in device settings to share your location.',
+          message: '$error',
           onOpenSettings: () {
             unawaited(Geolocator.openAppSettings());
           },
         );
-      } else {
-        _showLocationMessage(
-          'Location permission is required to share your location.',
-        );
       }
-      return;
-    }
-    if (!mounted) return;
-    setState(() {
-      _sharingLocation = true;
-      _locationStatus = 'Waiting for a location fix...';
-    });
-    _latestPosition = null;
-    _locationTimer?.cancel();
-    _locationTimer = Timer.periodic(
-      _locationInterval,
-      (_) => unawaited(_sendLatestPosition()),
-    );
-    _locationSubscription =
-        Geolocator.getPositionStream(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            distanceFilter: 20,
-          ),
-        ).listen(
-          (position) {
-            _latestPosition = position;
-          },
-          onError: (Object error) {
-            _stopLocationSharing();
-            _showLocationMessage('Location sharing stopped: $error');
-          },
-        );
-  }
-
-  Future<void> _sendLatestPosition() async {
-    final position = _latestPosition;
-    if (position == null || _locationUpdatePending || !_sharingLocation) {
-      return;
-    }
-    _latestPosition = null;
-    _locationUpdatePending = true;
-    try {
-      final api = ref.read(appControllerProvider).api;
-      if (widget.order.fulfilmentId != null) {
-        await api.updateMultiServiceFulfilmentLocation(
-          fulfilmentId: widget.order.fulfilmentId!,
-          latitude: position.latitude,
-          longitude: position.longitude,
-        );
-      } else {
-        await api.updateVendorLocation(
-          bookingId: widget.order.id,
-          latitude: position.latitude,
-          longitude: position.longitude,
-          accuracy: position.accuracy,
-        );
-      }
-      if (mounted) {
-        setState(() {
-          _locationStatus =
-              'Location shared at ${TimeOfDay.fromDateTime(DateTime.now()).format(context)}';
-        });
-      }
-    } catch (error) {
-      _stopLocationSharing();
-      _showLocationMessage('Could not share location: $error');
-    } finally {
-      _locationUpdatePending = false;
     }
   }
 
-  void _stopLocationSharing() {
-    unawaited(_locationSubscription?.cancel());
-    _locationSubscription = null;
-    _locationTimer?.cancel();
-    _locationTimer = null;
-    _latestPosition = null;
-    if (mounted) {
-      setState(() {
-        _sharingLocation = false;
-        _locationStatus = 'Live location sharing is stopped.';
-      });
-    }
-  }
-
-  void _showLocationMessage(String message) {
-    if (!mounted) return;
-    showAppSnack(context, message, variant: AppSnackVariant.error);
+  Future<void> _stopLocationSharing(WidgetRef ref) async {
+    await ref
+        .read(appControllerProvider)
+        .stopVendorLocationTracking(bookingId: widget.order.id);
   }
 
   Future<void> _transition(
@@ -459,12 +361,13 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      final api = ref.read(appControllerProvider).api;
+      final controller = ref.read(appControllerProvider);
+      VendorStatusUpdateResult? queuedResult;
       if (widget.order.offerId != null) {
         if (action == 'accept') {
-          await api.acceptMultiServiceOffer(widget.order.offerId!);
+          await controller.api.acceptMultiServiceOffer(widget.order.offerId!);
         } else if (action == 'reject') {
-          await api.rejectMultiServiceOffer(widget.order.offerId!);
+          await controller.api.rejectMultiServiceOffer(widget.order.offerId!);
         } else {
           throw StateError('This offer action is not supported.');
         }
@@ -474,12 +377,22 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
             !const {'en_route', 'arrived'}.contains(status)) {
           throw StateError('This fulfilment action is not supported.');
         }
-        await api.transitionMultiServiceFulfilment(
-          widget.order.fulfilmentId!,
-          status,
+        queuedResult = await controller.queueVendorOrderStatus(
+          orderId: widget.order.fulfilmentId!,
+          fulfilmentId: widget.order.fulfilmentId,
+          expectedStatus: widget.order.status == 'vendor_assigned'
+              ? 'accepted'
+              : widget.order.status,
+          status: status,
+        );
+      } else if (action == 'status' && status != null) {
+        queuedResult = await controller.queueVendorOrderStatus(
+          orderId: widget.order.id,
+          expectedStatus: widget.order.status,
+          status: status,
         );
       } else {
-        await api.transitionVendorOrder(
+        await controller.api.transitionVendorOrder(
           widget.order.id,
           action: action,
           status: status,
@@ -488,15 +401,31 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
           reason: reason,
         );
       }
+      if (status == 'delivered' ||
+          action == 'reject' ||
+          (action == 'status' && status == 'cancelled')) {
+        await ref
+            .read(appControllerProvider)
+            .stopVendorLocationTracking(bookingId: widget.order.id);
+      }
       ref
         ..invalidate(vendorOrdersProvider)
         ..invalidate(vendorDashboardProvider);
       if (context.mounted) {
         Navigator.pop(context, action == 'accept' ? 'accepted' : 'updated');
+        final message = switch (queuedResult) {
+          VendorStatusUpdateResult.queued =>
+            'Status update saved securely and will replay when the connection returns.',
+          VendorStatusUpdateResult.needsReview =>
+            'The order changed before this update could be applied. Review the saved update before retrying.',
+          _ => 'Order updated successfully.',
+        };
         showAppSnack(
           context,
-          'Order updated successfully.',
-          variant: AppSnackVariant.success,
+          message,
+          variant: queuedResult == VendorStatusUpdateResult.needsReview
+              ? AppSnackVariant.error
+              : AppSnackVariant.success,
         );
       }
     } catch (error) {
@@ -590,6 +519,9 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet>
           proofPath: proofPath,
         );
       }
+      await ref
+          .read(appControllerProvider)
+          .stopVendorLocationTracking(bookingId: widget.order.id);
       ref
         ..invalidate(vendorOrdersProvider)
         ..invalidate(vendorDashboardProvider);

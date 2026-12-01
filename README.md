@@ -97,25 +97,34 @@ Wallet entries remain read-only. Wallet top-up must be implemented with a native
 Razorpay/OS payment flow and server verification before enabling any payment
 button in the mobile app.
 
-The native client currently uses the existing authenticated customer, vendor,
-and admin notification inbox endpoints. Dispatcher notifications remain
-read-only backend work until a dispatcher-scoped notification endpoint is
-available. Push delivery for a terminated app is not enabled by adding an
-in-app inbox alone: it requires a native FCM/APNs device-registration contract,
-provider credentials, notification permission handling, and server-side
-delivery. Do not add provider keys or service-account files to this project.
+The native client uses authenticated customer, vendor, admin, and
+dispatcher-scoped notification inbox endpoints. Dispatcher inbox and push
+events cover new bookings and booking status changes. OneSignal subscription
+registration and server-side push delivery are implemented.
+Production delivery still requires `ONESIGNAL_APP_ID` in the mobile release
+build, `ONESIGNAL_APP_ID` and `ONESIGNAL_REST_API_KEY` in the backend
+environment, and working Android/iOS push credentials in the OneSignal
+dashboard. Verify permission prompts and push delivery on real devices.
+Never add provider secrets or service-account files to this project.
 
 The vendor workspace can upload documents through the authenticated signed
-upload endpoint, capture an optional delivery-proof photo, and share foreground
-location while an order is en route or arrived. Location sharing stops when the
-order detail screen closes; background tracking is not enabled. Android asks
-for location only when sharing begins, and the platform file picker is used
-without broad storage access. iOS camera and in-use location usage descriptions
-are configured for these user-initiated actions. Live location requires the
-deployed backend's `/api/vendor/location` route and location-update storage.
-Automatic replay of saved offline mutation records is not supported by the
-backend; the vendor screen continues to identify those records as server logs,
-not queued actions.
+upload endpoint, capture an optional delivery-proof photo, and explicitly
+start background location tracking for an active delivery. Location is sent
+every 30 seconds and stops on delivery completion, cancellation, sign-out, or
+permission loss. Android uses a foreground-service notification; iOS uses
+background location mode. Always-location permission is required, so explain
+the delivery-sharing purpose clearly in store disclosures and verify the
+permission flow on real devices. OS force-stop or termination can still stop
+tracking until the vendor reopens the app.
+
+Vendor route-status changes (`en_route` and `arrived`) are stored in encrypted
+device storage when offline and replayed when connectivity returns. The server
+applies them only if the original status is still current; conflicts remain
+visible for manual review. Acceptance, rejection, and delivery verification
+are not replayed. The API requires the reviewed incremental migration
+`002_transition_booking_expected_status.sql` before these replay endpoints can
+apply queued transitions. The platform file picker is used without broad
+storage access.
 
 ## Native handoff
 
@@ -150,3 +159,33 @@ flutter build ipa --release --obfuscate --split-debug-info=build/symbols/ios --d
 ```
 
 The `ipa` command requires macOS and Xcode.
+
+## Production release checks
+
+GitHub Actions runs Flutter analysis and tests, builds an Android debug APK,
+and compiles an unsigned iOS simulator app on macOS. Run the
+`Android release build` workflow manually to produce a signed Android App
+Bundle. Configure these GitHub Actions secrets in the `production` environment:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+- `GOOGLE_MAPS_API_KEY` (optional; use the restricted Android/iOS key)
+- `ONESIGNAL_APP_ID` (required to enable native push registration)
+
+The workflow retains the obfuscated Android symbol files as a separate
+artifact. Keep them securely with the release; do not publish them with the
+app. The release workflow builds an artifact only; Play Console review,
+rollout, signing-key custody/backups, and any staged rollout remain operator
+tasks. iOS App Store/TestFlight signing and release still require Apple
+certificates, provisioning profiles, team configuration, and a macOS/Xcode
+release process. Increment `version:` in `pubspec.yaml` for each store release
+and check that the resulting Android version code and iOS build number are
+accepted by their stores.
+
+Before release, verify production API readiness at
+`https://api.urbantanker.in/health/ready`, test account/OTP and booking flows
+with production provider credentials, and confirm the store listing, privacy
+policy, support contact, data-safety declarations, and rollback procedure.
+These external service and store-console settings are not validated by CI.
