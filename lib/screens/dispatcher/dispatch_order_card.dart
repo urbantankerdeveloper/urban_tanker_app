@@ -61,7 +61,7 @@ class DispatchOrderCard extends ConsumerWidget {
     final canAssign = !order.isAssigned && order.status == 'pending_vendor';
     return SurfaceCard(
       padding: AppPageInsets.card,
-      onTap: () {
+      onTap: () async {
         if (delayed) {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -69,7 +69,7 @@ class DispatchOrderCard extends ConsumerWidget {
             ),
           );
         } else {
-          showOrderDetails(context, raw);
+          await showOrderDetails(context, ref, raw);
         }
       },
       child: Column(

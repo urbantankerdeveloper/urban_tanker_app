@@ -12,5 +12,14 @@
   rendering predictable on mid-range devices.
 - Existing payment options, wallet APIs, and account data flows remain intact;
   this redesign adds no wallet balance or wallet screen.
+- `RESTRICT_MAP_TO_CHENNAI` defaults to true to preserve the booking picker's
+  existing service-area restriction. Setting it to false allows booking-map
+  selections outside Chennai; registered-location selection remains
+  unrestricted as before.
+- Order details prefer vendor names, driver names, and vehicle registration
+  numbers from existing API payloads and providers. If a label is unavailable,
+  the UI uses a neutral assignment label instead of exposing an internal ID.
+  Location text uses the saved address when available and a generic pinned-map
+  label otherwise; no external reverse-geocoding service is introduced.
 - The shared 16 dp card radius and theme-level spacing, typography, colors, and
   shadows are the source of truth for the dashboard surfaces.

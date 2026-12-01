@@ -324,10 +324,6 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen>
                     AppListRow(
                       leading: const Icon(Icons.place_outlined),
                       title: booking.location,
-                      subtitle: latitude != null && longitude != null
-                          ? 'Coordinates: ${latitude.toStringAsFixed(5)}, '
-                                '${longitude.toStringAsFixed(5)}'
-                          : null,
                     ),
                     if (booking.notes != null &&
                         booking.notes!.trim().isNotEmpty)
@@ -409,6 +405,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen>
                 const SizedBox(height: AppSpace.xl),
                 _LiveTrackingSection(
                   tracking: tracking,
+                  locationName: booking.location,
                   liveUpdatesError: _liveUpdatesError,
                   onRetry: _refreshTracking,
                 ),
@@ -1305,11 +1302,13 @@ class _Header extends StatelessWidget {
 class _LiveTrackingSection extends StatelessWidget {
   const _LiveTrackingSection({
     required this.tracking,
+    required this.locationName,
     required this.liveUpdatesError,
     required this.onRetry,
   });
 
   final AsyncValue<TrackingSnapshot> tracking;
+  final String locationName;
   final String? liveUpdatesError;
   final VoidCallback onRetry;
 
@@ -1341,6 +1340,7 @@ class _LiveTrackingSection extends StatelessWidget {
           ),
           data: (snapshot) => _TrackingCard(
             snapshot: snapshot,
+            locationName: locationName,
             tone: snapshot.trackingAvailable ? colors.success : colors.neutral,
           ),
         ),
@@ -1350,9 +1350,14 @@ class _LiveTrackingSection extends StatelessWidget {
 }
 
 class _TrackingCard extends StatelessWidget {
-  const _TrackingCard({required this.snapshot, required this.tone});
+  const _TrackingCard({
+    required this.snapshot,
+    required this.locationName,
+    required this.tone,
+  });
 
   final TrackingSnapshot snapshot;
+  final String locationName;
   final AppTone tone;
 
   @override
@@ -1375,9 +1380,7 @@ class _TrackingCard extends StatelessWidget {
           if (snapshot.vehicle != null) 'Vehicle: ${snapshot.vehicle}',
           if (snapshot.locationSource == 'registered')
             'This is a fixed pin, not live GPS. Live location appears when shared.',
-          if (snapshot.latitude != null && snapshot.longitude != null)
-            'Location: ${snapshot.latitude!.toStringAsFixed(5)}, '
-                '${snapshot.longitude!.toStringAsFixed(5)}',
+          if (locationName.trim().isNotEmpty) 'Location: $locationName',
           if (snapshot.accuracy != null)
             'Accuracy: ${snapshot.accuracy!.round()} m',
           if (snapshot.recordedAt != null)

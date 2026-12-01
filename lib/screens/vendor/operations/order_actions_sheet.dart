@@ -95,7 +95,6 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet> {
     selectedDriver ??=
         currentDriverId ??
         (assignableDrivers.isEmpty ? null : assignableDrivers.first.id);
-    final hasLocation = order.latitude != null && order.longitude != null;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
@@ -121,12 +120,6 @@ class _OrderActionsSheetState extends ConsumerState<OrderActionsSheet> {
             ),
             const SizedBox(height: AppSpace.sm),
             Text(order.address, style: theme.textTheme.bodyLarge),
-            if (hasLocation)
-              Text(
-                'Delivery coordinates: ${order.latitude!.toStringAsFixed(5)}, '
-                '${order.longitude!.toStringAsFixed(5)}',
-                style: theme.textTheme.bodyMedium,
-              ),
             if (order.cancellationReason?.trim().isNotEmpty == true) ...[
               const SizedBox(height: AppSpace.md),
               Text(

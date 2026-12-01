@@ -6,7 +6,9 @@ import '../../app/auth_feature_flags.dart';
 import '../../app/providers.dart';
 import '../../core/design_system/design_system.dart';
 import '../../models/account.dart';
+import '../../models/display_label.dart';
 import '../../models/dispatcher.dart';
+import '../../services/display_labels.dart';
 import '../../services/record_details.dart';
 import 'dispatch_assignment_screen.dart';
 
@@ -71,7 +73,7 @@ Future<void> showDispatchActions(
   if (!context.mounted || action == null) return;
   switch (action) {
     case 'details':
-      showOrderDetails(context, order);
+      await showOrderDetails(context, ref, order);
     case 'assign':
       if (AuthFeatureFlags.newUiEnabled) {
         openDispatchAssignment(context, order);
@@ -162,26 +164,162 @@ Future<void> notifyDelayedCustomer(
   }
 }
 
-void showOrderDetails(BuildContext context, Map<String, dynamic> order) {
+Future<void> showOrderDetails(
+  BuildContext context,
+  WidgetRef ref,
+  Map<String, dynamic> order,
+) async {
+  final detailsOrder = Map<String, dynamic>.from(order);
+  final vendorId = order['vendor_id']?.toString();
+  final vehicleId = order['vehicle_id']?.toString();
+  final driverId = order['driver_id']?.toString();
+  final needsVendorName =
+      displayAssignedEntity(
+        record: detailsOrder,
+        idKey: 'vendor_id',
+        labelKeys: const ['vendor_name', 'vendorName', 'vendor_business_name'],
+        relatedKey: 'vendor',
+        relatedLabelKeys: const ['business_name', 'businessName', 'name'],
+      ) ==
+      'Assigned';
+  final needsVehicleNumber =
+      displayAssignedEntity(
+        record: detailsOrder,
+        idKey: 'vehicle_id',
+        labelKeys: const [
+          'vehicle_number',
+          'vehicleNumber',
+          'registration_number',
+          'registrationNumber',
+        ],
+        relatedKey: 'vehicle',
+        relatedLabelKeys: const [
+          'registration_number',
+          'registrationNumber',
+          'vehicle_number',
+          'vehicleNumber',
+        ],
+      ) ==
+      'Assigned';
+  final needsDriverName =
+      displayAssignedEntity(
+        record: detailsOrder,
+        idKey: 'driver_id',
+        labelKeys: const ['driver_name', 'driverName'],
+        relatedKey: 'driver',
+        relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+      ) ==
+      'Assigned';
+  try {
+    if (needsVendorName && vendorId != null && vendorId.isNotEmpty) {
+      final vendors = await ref.read(dispatcherVendorsProvider.future);
+      final vendor = vendors.where((item) => item.id == vendorId).firstOrNull;
+      if (vendor != null) {
+        final name = displayEntityLabel(
+          vendor.data,
+          idKeys: const ['id'],
+          labelKeys: const [
+            'business_name',
+            'businessName',
+            'vendor_name',
+            'vendorName',
+            'full_name',
+            'fullName',
+            'name',
+          ],
+          relatedKey: 'vendor',
+          relatedLabelKeys: const ['business_name', 'name'],
+        );
+        if (name != null) detailsOrder['vendor_name'] = name;
+      }
+    }
+    if (vendorId != null &&
+        vendorId.isNotEmpty &&
+        ((needsVehicleNumber && vehicleId != null && vehicleId.isNotEmpty) ||
+            (needsDriverName && driverId != null && driverId.isNotEmpty))) {
+      final vendor = await ref.read(
+        dispatcherVendorDetailsProvider(vendorId).future,
+      );
+      final vehicles = vendor.data['vehicles'];
+      if (needsVehicleNumber && vehicleId != null && vehicles is List) {
+        final vehicle = vehicles
+            .whereType<Map>()
+            .where((item) => item['id']?.toString() == vehicleId)
+            .firstOrNull;
+        if (vehicle != null) detailsOrder['vehicle'] = vehicle;
+      }
+      final drivers = vendor.data['drivers'];
+      if (needsDriverName && driverId != null && drivers is List) {
+        final driver = drivers
+            .whereType<Map>()
+            .where((item) => item['id']?.toString() == driverId)
+            .firstOrNull;
+        if (driver != null) detailsOrder['driver'] = driver;
+      }
+    }
+  } catch (error) {
+    if (context.mounted) {
+      showAppSnack(
+        context,
+        'Could not load assignment names: ${error.toString()}',
+        variant: AppSnackVariant.error,
+      );
+    }
+  }
+  if (!context.mounted) return;
   final details = <String, dynamic>{
-    'Reference': order['reference'] ?? order['id'],
-    'Status': order['status'] ?? '—',
-    'Service': order['service_code'] ?? '—',
-    'Address': order['address_text'] ?? '—',
+    'Reference': detailsOrder['reference'] ?? 'Order',
+    'Status': detailsOrder['status'] ?? '—',
+    'Service': detailsOrder['service_code'] ?? '—',
+    'Location': displayLocationLabel(
+      candidates: [detailsOrder['address_text'], detailsOrder['location']],
+      hasCoordinates:
+          detailsOrder['latitude'] != null && detailsOrder['longitude'] != null,
+    ),
     'Amount':
-        '₹${((order['quoted_amount_paise'] as num?)?.toDouble() ?? 0) / 100}',
-    'Schedule': order['scheduled_for'] ?? '—',
-    'Vendor': order['vendor_id'] ?? 'Unassigned',
-    'Vehicle': order['vehicle_id'] ?? 'Unassigned',
-    'Driver': order['driver_id'] ?? 'Unassigned',
+        '₹${((detailsOrder['quoted_amount_paise'] as num?)?.toDouble() ?? 0) / 100}',
+    'Schedule': detailsOrder['scheduled_for'] ?? '—',
+    'Vendor': displayAssignedEntity(
+      record: detailsOrder,
+      idKey: 'vendor_id',
+      labelKeys: const ['vendor_name', 'vendorName', 'vendor_business_name'],
+      relatedKey: 'vendor',
+      relatedLabelKeys: const ['business_name', 'businessName', 'name'],
+    ),
+    'Vehicle': displayAssignedEntity(
+      record: detailsOrder,
+      idKey: 'vehicle_id',
+      labelKeys: const [
+        'vehicle_number',
+        'vehicleNumber',
+        'registration_number',
+        'registrationNumber',
+      ],
+      relatedKey: 'vehicle',
+      relatedLabelKeys: const [
+        'registration_number',
+        'registrationNumber',
+        'vehicle_number',
+        'vehicleNumber',
+      ],
+    ),
+    'Driver': displayAssignedEntity(
+      record: detailsOrder,
+      idKey: 'driver_id',
+      labelKeys: const ['driver_name', 'driverName'],
+      relatedKey: 'driver',
+      relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+    ),
     'Cancellation reason':
-        order['cancellation_reason'] ?? order['cancellationReason'] ?? '—',
+        detailsOrder['cancellation_reason'] ??
+        detailsOrder['cancellationReason'] ??
+        '—',
   };
   showDialog<void>(
     context: context,
     builder: (dialogContext) => AppDialog(
       title: 'Dispatch order details',
-      message: formatRecordDetails(details, includeIdentifiers: true),
+      message: formatRecordDetails(details),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),

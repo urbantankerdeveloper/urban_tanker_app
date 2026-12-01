@@ -1,4 +1,5 @@
 import 'booking_service_details.dart';
+import 'display_label.dart';
 
 class Booking {
   const Booking({
@@ -78,20 +79,25 @@ class Booking {
     final rawFulfilments = json['fulfilments'] ?? json['fulfillments'];
     return Booking(
       id: (json['id'] ?? '').toString(),
-      orderId: (json['order_id'] ??
-              json['orderId'] ??
-              ((json['items'] ?? json['order_items']) is List
-                  ? json['id']
-                  : null))
-          ?.toString(),
-      reference: (json['reference'] ?? json['order_number'] ?? json['id'] ?? '')
+      orderId:
+          (json['order_id'] ??
+                  json['orderId'] ??
+                  ((json['items'] ?? json['order_items']) is List
+                      ? json['id']
+                      : null))
+              ?.toString(),
+      reference: (json['reference'] ?? json['order_number'] ?? 'Booking')
           .toString(),
       status: (json['status'] ?? 'pending').toString(),
-      location: (json['location'] ??
-              json['delivery_address'] ??
-              json['address_text'] ??
-              'Address unavailable')
-          .toString(),
+      location: displayLocationLabel(
+        candidates: [
+          json['address_text'],
+          json['delivery_address'],
+          json['location'],
+        ],
+        hasCoordinates: json['latitude'] != null && json['longitude'] != null,
+        fallback: 'Address unavailable',
+      ),
       capacity: (json['capacity_litres'] ?? json['capacity'] ?? '').toString(),
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
@@ -104,26 +110,27 @@ class Booking {
       deliveryDate: DateTime.tryParse(
         (json['scheduled_for'] ?? json['delivery_date'] ?? '').toString(),
       ),
-      createdAt: DateTime.tryParse(
-        (json['created_at'] ?? '').toString(),
-      ),
+      createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
       serviceId: (json['service_code'] ?? json['service_id'] ?? '').toString(),
-      quotedAmount: (json['total_paise'] ??
-              json['totalPaise'] ??
-              json['quoted_amount_paise'])
-          ?.toString(),
+      quotedAmount:
+          (json['total_paise'] ??
+                  json['totalPaise'] ??
+                  json['quoted_amount_paise'])
+              ?.toString(),
       paymentStatus: json['payment_status']?.toString(),
-      paymentMethod:
-          (json['payment_method'] ?? json['paymentMethod'])?.toString(),
-      customerName: (json['customer_name'] ??
-              json['customerName'] ??
-              (customer is Map ? customer['name'] : null))
+      paymentMethod: (json['payment_method'] ?? json['paymentMethod'])
           ?.toString(),
-      customerPhone: (json['customer_phone_e164'] ??
-              json['customer_phone'] ??
-              json['customerPhone'] ??
-              json['phone'])
-          ?.toString(),
+      customerName:
+          (json['customer_name'] ??
+                  json['customerName'] ??
+                  (customer is Map ? customer['name'] : null))
+              ?.toString(),
+      customerPhone:
+          (json['customer_phone_e164'] ??
+                  json['customer_phone'] ??
+                  json['customerPhone'] ??
+                  json['phone'])
+              ?.toString(),
       customerEmail:
           (json['customer_email'] ?? json['customerEmail'] ?? json['email'])
               ?.toString(),
@@ -158,29 +165,37 @@ class BookingOrderItem {
   factory BookingOrderItem.fromJson(Map<String, dynamic> json) {
     final rawDetails =
         json['service_details'] ?? json['serviceDetails'] ?? json['details'];
-    final detailsMap =
-        rawDetails is Map<String, dynamic> ? rawDetails : <String, dynamic>{};
+    final detailsMap = rawDetails is Map<String, dynamic>
+        ? rawDetails
+        : <String, dynamic>{};
     final serviceType = json['service_types'] ?? json['service_type'];
-    final serviceId = (json['service_code'] ??
-            (serviceType is Map ? serviceType['code'] : null) ??
-            json['service_type_id'] ??
-            json['serviceTypeId'] ??
-            json['service_id'] ??
-            json['serviceId'] ??
-            detailsMap['serviceId'] ??
-            '')
-        .toString();
-    final serviceName = json['service_type_name'] ??
+    final serviceId =
+        (json['service_code'] ??
+                (serviceType is Map ? serviceType['code'] : null) ??
+                json['service_type_id'] ??
+                json['serviceTypeId'] ??
+                json['service_id'] ??
+                json['serviceId'] ??
+                detailsMap['serviceId'] ??
+                '')
+            .toString();
+    final serviceName =
+        json['service_type_name'] ??
         json['serviceName'] ??
         (serviceType is Map ? serviceType['name'] : null);
-    final location = (json['address_text'] ?? json['location'])?.toString();
-    final scheduledFor = json['scheduled_for'] ??
+    final location = displayLocationLabel(
+      candidates: [json['address_text'], json['location']],
+      hasCoordinates: json['latitude'] != null && json['longitude'] != null,
+      fallback: '',
+    );
+    final scheduledFor =
+        json['scheduled_for'] ??
         json['scheduledFor'] ??
         detailsMap['deliveryDate'];
     return BookingOrderItem(
       id: (json['id'] ?? json['item_id'] ?? serviceId).toString(),
       serviceId: serviceId,
-      serviceName: (serviceName ?? serviceId).toString(),
+      serviceName: (serviceName ?? 'Service item').toString(),
       status: (json['status'] ?? 'pending').toString(),
       details: BookingServiceDetails.fromJson({
         ...detailsMap,
@@ -188,16 +203,18 @@ class BookingOrderItem {
         if (json['capacity'] != null) 'capacity': json['capacity'],
         if (json['quantity'] != null) 'quantity': json['quantity'],
         if (json['details'] is String) 'details': json['details'],
-        if (location != null) 'location': location,
+        if (location.isNotEmpty) 'location': location,
         if (scheduledFor != null) 'deliveryDate': scheduledFor,
         if (json['latitude'] != null) 'latitude': json['latitude'],
         if (json['longitude'] != null) 'longitude': json['longitude'],
       }),
-      amountPaise: ((json['price_paise'] ??
-                  json['locked_price_paise'] ??
-                  json['amount_paise'] ??
-                  json['quoted_amount_paise'] ??
-                  json['quotedAmountPaise']) as num?)
+      amountPaise:
+          ((json['price_paise'] ??
+                      json['locked_price_paise'] ??
+                      json['amount_paise'] ??
+                      json['quoted_amount_paise'] ??
+                      json['quotedAmountPaise'])
+                  as num?)
               ?.toInt() ??
           0,
       location: location,
@@ -227,40 +244,46 @@ class BookingFulfilment {
   final String? vendorName;
 
   factory BookingFulfilment.fromJson(Map<String, dynamic> json) {
-    final rawItems = json['item_ids'] ??
+    final rawItems =
+        json['item_ids'] ??
         json['itemIds'] ??
         json['items'] ??
         json['order_fulfilment_items'];
     final itemIds = rawItems is List
         ? rawItems
-            .map((item) => item is Map ? (item['item_id'] ?? item['id']) : item)
-            .whereType<String>()
-            .toList()
+              .map(
+                (item) => item is Map ? (item['item_id'] ?? item['id']) : item,
+              )
+              .whereType<String>()
+              .toList()
         : const <String>[];
     final scheduledFor = json['scheduled_for'] ?? json['scheduledFor'];
     return BookingFulfilment(
       id: (json['id'] ?? '').toString(),
       status: (json['status'] ?? 'pending_vendor').toString(),
       itemIds: itemIds,
-      amountPaise: ((json['amount_paise'] ??
-                  json['amountPaise'] ??
-                  json['quoted_amount_paise']) as num?)
+      amountPaise:
+          ((json['amount_paise'] ??
+                      json['amountPaise'] ??
+                      json['quoted_amount_paise'])
+                  as num?)
               ?.toInt() ??
           0,
-      location: (json['address_text'] ?? json['location'])?.toString(),
+      location: displayLocationLabel(
+        candidates: [json['address_text'], json['location']],
+        hasCoordinates: json['latitude'] != null && json['longitude'] != null,
+        fallback: '',
+      ),
       scheduledFor: DateTime.tryParse((scheduledFor ?? '').toString()),
       vendorName: (json['vendor_name'] ?? json['vendorName'])?.toString(),
     );
   }
 }
 
-List<T> _records<T>(
-  Object? value,
-  T Function(Map<String, dynamic>) parse,
-) =>
+List<T> _records<T>(Object? value, T Function(Map<String, dynamic>) parse) =>
     value is List
-        ? value.whereType<Map<String, dynamic>>().map(parse).toList()
-        : <T>[];
+    ? value.whereType<Map<String, dynamic>>().map(parse).toList()
+    : <T>[];
 
 class TrackingSnapshot {
   const TrackingSnapshot({
@@ -295,11 +318,32 @@ class TrackingSnapshot {
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       accuracy: (json['accuracy'] as num?)?.toDouble(),
-      vehicle: json['vehicle']?.toString(),
-      driver: json['driver']?.toString(),
-      recordedAt: DateTime.tryParse(
-        (json['recorded_at'] ?? '').toString(),
+      vehicle: displayEntityLabel(
+        json,
+        idKeys: const ['vehicleId', 'vehicle_id'],
+        labelKeys: const [
+          'vehicleNumber',
+          'vehicle_number',
+          'registrationNumber',
+          'registration_number',
+          'vehicleName',
+        ],
+        relatedKey: 'vehicle',
+        relatedLabelKeys: const [
+          'vehicle_number',
+          'vehicleNumber',
+          'registration_number',
+          'registrationNumber',
+        ],
       ),
+      driver: displayEntityLabel(
+        json,
+        idKeys: const ['driverId', 'driver_id'],
+        labelKeys: const ['driverName', 'driver_name', 'assignedDriver'],
+        relatedKey: 'driver',
+        relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+      ),
+      recordedAt: DateTime.tryParse((json['recorded_at'] ?? '').toString()),
       locationSource: json['locationSource']?.toString(),
     );
   }
@@ -330,10 +374,33 @@ class PublicTrackingSnapshot {
       PublicTrackingSnapshot(
         bookingReference: (json['bookingReference'] ?? '').toString(),
         status: (json['status'] ?? 'pending').toString(),
-        expectedDelivery:
-            DateTime.tryParse((json['expectedDelivery'] ?? '').toString()),
-        vehicle: json['vehicle']?.toString(),
-        driver: json['driver']?.toString(),
+        expectedDelivery: DateTime.tryParse(
+          (json['expectedDelivery'] ?? '').toString(),
+        ),
+        vehicle: displayEntityLabel(
+          json,
+          idKeys: const ['vehicleId', 'vehicle_id'],
+          labelKeys: const [
+            'vehicleNumber',
+            'vehicle_number',
+            'registrationNumber',
+            'registration_number',
+          ],
+          relatedKey: 'vehicle',
+          relatedLabelKeys: const [
+            'vehicleNumber',
+            'vehicle_number',
+            'registrationNumber',
+            'registration_number',
+          ],
+        ),
+        driver: displayEntityLabel(
+          json,
+          idKeys: const ['driverId', 'driver_id'],
+          labelKeys: const ['driverName', 'driver_name'],
+          relatedKey: 'driver',
+          relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+        ),
         lastLocation: json['lastLocation'] is Map
             ? TrackingLocation.fromJson(
                 Map<String, dynamic>.from(json['lastLocation'] as Map),
@@ -341,8 +408,9 @@ class PublicTrackingSnapshot {
             : null,
         events: (json['events'] as List<dynamic>? ?? const [])
             .whereType<Map>()
-            .map((item) =>
-                TrackingEvent.fromJson(Map<String, dynamic>.from(item)))
+            .map(
+              (item) => TrackingEvent.fromJson(Map<String, dynamic>.from(item)),
+            )
             .toList(),
         trackingAvailable: json['trackingAvailable'] == true,
       );
@@ -385,8 +453,8 @@ class TrackingEvent {
   final DateTime? createdAt;
 
   factory TrackingEvent.fromJson(Map<String, dynamic> json) => TrackingEvent(
-        status: (json['status'] ?? '').toString(),
-        note: (json['note'] ?? '').toString(),
-        createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
-      );
+    status: (json['status'] ?? '').toString(),
+    note: (json['note'] ?? '').toString(),
+    createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()),
+  );
 }

@@ -64,7 +64,7 @@ class _CoordinatePickerFieldState extends State<CoordinatePickerField> {
               Expanded(
                 child: Text(
                   _hasLocation
-                      ? 'Selected: ${widget.latitude.text}, ${widget.longitude.text}'
+                      ? 'Map location selected'
                       : 'No location selected',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),

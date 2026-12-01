@@ -10,6 +10,14 @@ abstract final class AuthFeatureFlags {
   /// Source-compatible alias for existing role and workflow gates.
   static const newUiEnabled = richUi;
 
+  /// Restricts the booking map picker to the existing Chennai service area.
+  ///
+  /// Override with `--dart-define=RESTRICT_MAP_TO_CHENNAI=false`.
+  static const restrictMapToChennai = bool.fromEnvironment(
+    'RESTRICT_MAP_TO_CHENNAI',
+    defaultValue: true,
+  );
+
   /// Shows Platform diagnostics in admin Settings by default.
   /// Configure with `--dart-define=SHOW_PLATFORM_DIAGNOSTICS=false`.
   static const showPlatformDiagnostics = bool.fromEnvironment(

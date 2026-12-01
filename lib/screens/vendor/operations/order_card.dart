@@ -163,11 +163,6 @@ class _Details extends StatelessWidget {
             ]
           else if (order.serviceCode.isNotEmpty)
             Text(order.serviceCode.replaceAll('_', ' ')),
-          if (order.latitude != null && order.longitude != null)
-            Text(
-              'Delivery coordinates: ${order.latitude!.toStringAsFixed(5)}, '
-              '${order.longitude!.toStringAsFixed(5)}',
-            ),
           if (order.cancellationReason?.trim().isNotEmpty == true)
             Text('Cancellation reason: ${order.cancellationReason}'),
           if (order.vehicle != null) Text('Vehicle: ${order.vehicle}'),

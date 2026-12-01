@@ -66,6 +66,11 @@ run with `--dart-define=NEW_UI_ENABLED=false`. The redesign applies the new
 design tokens and light/dark theme, and shows the branded splash during local
 app initialization.
 
+The booking map picker is Chennai-restricted by default; set
+`--dart-define=RESTRICT_MAP_TO_CHENNAI=false` to allow selecting locations
+outside the Chennai service area. Registered-location map selection retains
+its existing unrestricted behavior.
+
 Native authentication uses the `/api/auth/mobile-refresh` endpoint. Access and
 rotated refresh tokens are stored separately in secure platform storage. The
 browser cookie refresh flow remains on `/api/auth/refresh`; the mobile endpoint

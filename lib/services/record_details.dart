@@ -1,26 +1,75 @@
+import '../models/display_label.dart';
+
 String formatRecordDetails(
   Map<String, dynamic> data, {
   Set<String> excludeKeys = const {},
   bool includeIdentifiers = false,
   bool skipNullValues = false,
-}) =>
-    data.entries
-        .where(
-          (entry) =>
-              !excludeKeys.contains(entry.key) &&
-              (includeIdentifiers || !isRecordIdentifierKey(entry.key)) &&
-              !(skipNullValues && entry.value == null),
-        )
-        .map(
-          (entry) => '${recordFieldLabel(entry.key)}: '
-              '${recordFieldValue(entry.value, includeIdentifiers: includeIdentifiers)}',
-        )
-        .join('\n');
+}) {
+  final entries = data.entries.where((entry) {
+    return !excludeKeys.contains(entry.key) &&
+        (includeIdentifiers || !isRecordIdentifierKey(entry.key)) &&
+        !_isCoordinateKey(entry.key) &&
+        !_isCoordinateTextLocation(entry.key, entry.value) &&
+        !(skipNullValues && entry.value == null);
+  }).toList();
+  final hasCoordinates = data.entries.any(
+    (entry) => _isCoordinateKey(entry.key) && entry.value != null,
+  );
+  final locationKeys = const [
+    'address_text',
+    'delivery_address',
+    'address',
+    'location',
+  ];
+  final locationEntries = data.entries.where(
+    (entry) =>
+        locationKeys.contains(_normalizedRecordFieldKey(entry.key)) &&
+        !excludeKeys.contains(entry.key) &&
+        !(skipNullValues && entry.value == null),
+  );
+  final locationLabel = displayLocationLabel(
+    candidates: locationKeys.expand(
+      (key) => locationEntries
+          .where((entry) => _normalizedRecordFieldKey(entry.key) == key)
+          .map((entry) => entry.value),
+    ),
+    hasCoordinates: hasCoordinates,
+    fallback: '',
+  );
+  if (locationLabel.isNotEmpty &&
+      (locationEntries.isNotEmpty || hasCoordinates)) {
+    entries.removeWhere(
+      (entry) => locationKeys.contains(_normalizedRecordFieldKey(entry.key)),
+    );
+    entries.add(MapEntry('Location', locationLabel));
+  }
+  return entries
+      .map(
+        (entry) => '${recordFieldLabel(entry.key)}: '
+            '${recordFieldValue(entry.value, includeIdentifiers: includeIdentifiers)}',
+      )
+      .join('\n');
+}
 
 bool isRecordIdentifierKey(String key) {
   final normalized = _normalizedRecordFieldKey(key);
   return normalized == 'id' || normalized.endsWith('_id');
 }
+
+bool _isCoordinateKey(String key) =>
+    const {'latitude', 'longitude', 'lat', 'lng', 'lon'}.contains(
+      _normalizedRecordFieldKey(key),
+    );
+
+bool _isCoordinateTextLocation(String key, Object? value) =>
+    const {'location', 'address', 'address_text', 'delivery_address'}.contains(
+      _normalizedRecordFieldKey(key),
+    ) &&
+    displayLocationLabel(candidates: [value], fallback: '') ==
+        'Pinned map location' &&
+    value is String &&
+    value.trim().isNotEmpty;
 
 String recordFieldLabel(String key) {
   final normalized = _normalizedRecordFieldKey(key);

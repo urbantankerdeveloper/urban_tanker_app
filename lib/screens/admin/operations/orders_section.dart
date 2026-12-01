@@ -5,7 +5,9 @@ import '../../../app/auth_feature_flags.dart';
 import '../../../app/providers.dart';
 import '../../../core/design_system/design_system.dart';
 import '../../../models/account.dart';
+import '../../../models/display_label.dart';
 import '../../../models/vendor.dart';
+import '../../../services/display_labels.dart';
 import '../../../services/friendly_error.dart';
 import '../../../services/record_details.dart';
 import 'admin_common.dart';
@@ -117,7 +119,7 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
                   child: SurfaceCard(
                     padding: EdgeInsets.zero,
                     child: AppListRow(
-                      title: (row['reference'] ?? row['id']).toString(),
+                      title: (row['reference'] ?? 'Order').toString(),
                       subtitle:
                           '${row['status'] ?? ''}\n${row['address_text'] ?? row['location'] ?? ''}',
                       onTap: () => _openOrder(row),
@@ -141,12 +143,115 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
     if (query.isEmpty) return true;
     return [
       (row['reference'] ?? '').toString(),
-      (row['id'] ?? '').toString(),
       (row['address_text'] ?? '').toString(),
     ].any((value) => value.toLowerCase().contains(query));
   }
 
-  void _openOrder(Map row) {
+  Future<void> _openOrder(Map row) async {
+    final detailsRow = Map<String, dynamic>.from(row);
+    final vendorId = row['vendor_id']?.toString();
+    final vehicleId = row['vehicle_id']?.toString();
+    final driverId = row['driver_id']?.toString();
+    final needsVendorName =
+        displayAssignedEntity(
+          record: detailsRow,
+          idKey: 'vendor_id',
+          labelKeys: const [
+            'vendor_name',
+            'vendorName',
+            'vendor_business_name',
+          ],
+          relatedKey: 'vendor',
+          relatedLabelKeys: const ['business_name', 'businessName', 'name'],
+        ) ==
+        'Assigned';
+    final needsVehicleNumber =
+        displayAssignedEntity(
+          record: detailsRow,
+          idKey: 'vehicle_id',
+          labelKeys: const [
+            'vehicle_number',
+            'vehicleNumber',
+            'registration_number',
+            'registrationNumber',
+          ],
+          relatedKey: 'vehicle',
+          relatedLabelKeys: const [
+            'registration_number',
+            'registrationNumber',
+            'vehicle_number',
+            'vehicleNumber',
+          ],
+        ) ==
+        'Assigned';
+    final needsDriverName =
+        displayAssignedEntity(
+          record: detailsRow,
+          idKey: 'driver_id',
+          labelKeys: const ['driver_name', 'driverName'],
+          relatedKey: 'driver',
+          relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+        ) ==
+        'Assigned';
+    try {
+      if (needsVendorName && vendorId != null && vendorId.isNotEmpty) {
+        final vendors = await ref.read(dispatcherVendorsProvider.future);
+        final vendor = vendors.where((item) => item.id == vendorId).firstOrNull;
+        if (vendor != null) {
+          final name = displayEntityLabel(
+            vendor.data,
+            idKeys: const ['id'],
+            labelKeys: const [
+              'business_name',
+              'businessName',
+              'vendor_name',
+              'vendorName',
+              'full_name',
+              'fullName',
+              'name',
+            ],
+            relatedKey: 'vendor',
+            relatedLabelKeys: const ['business_name', 'name'],
+          );
+          if (name != null) detailsRow['vendor_name'] = name;
+        }
+      }
+      if (vendorId != null &&
+          vendorId.isNotEmpty &&
+          ((needsVehicleNumber && vehicleId != null && vehicleId.isNotEmpty) ||
+              (needsDriverName && driverId != null && driverId.isNotEmpty))) {
+        final vendor = await ref.read(
+          dispatcherVendorDetailsProvider(vendorId).future,
+        );
+        final vehicles = vendor.data['vehicles'];
+        if (needsVehicleNumber && vehicleId != null && vehicles is List) {
+          final vehicle = vehicles.whereType<Map>().where(
+            (item) => item['id']?.toString() == vehicleId,
+          ).firstOrNull;
+          if (vehicle != null) {
+            detailsRow['vehicle'] = vehicle;
+          }
+        }
+        final drivers = vendor.data['drivers'];
+        if (needsDriverName && driverId != null && drivers is List) {
+          final driver = drivers.whereType<Map>().where(
+            (item) => item['id']?.toString() == driverId,
+          ).firstOrNull;
+          if (driver != null) {
+            detailsRow['driver'] = driver;
+          }
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppSnack(
+          context,
+          'Could not load assignment names: ${friendlyError(error)}',
+          variant: AppSnackVariant.error,
+        );
+      }
+    }
+    if (!mounted) return;
     final isMultiService =
         AuthFeatureFlags.multiServiceOrders && row['order_items'] is List;
     final cancellable =
@@ -159,7 +264,7 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
     showDetailSheet<void>(
       context,
       title: (row['reference'] ?? 'Booking').toString(),
-      message: formatRecordDetails(_details(row), includeIdentifiers: true),
+      message: formatRecordDetails(_details(detailsRow)),
       actions: [
         if (!isMultiService)
           SecondaryButton(
@@ -218,14 +323,14 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
   }
 
   Map<String, dynamic> _details(Map row) => {
-    'Reference': row['reference'] ?? row['id'],
+    'Reference': row['reference'] ?? 'Order',
     'Status': row['status'] ?? '—',
     if (AuthFeatureFlags.multiServiceOrders && row['items'] is List)
       'Order items': (row['items'] as List)
           .whereType<Map>()
           .map(
             (item) =>
-                '${item['service_type_name'] ?? item['service_type_id'] ?? item['id']}: ${item['status'] ?? 'pending'}',
+                '${item['service_type_name'] ?? 'Service item'}: ${item['status'] ?? 'pending'}',
           )
           .join('\n'),
     if (AuthFeatureFlags.multiServiceOrders &&
@@ -235,16 +340,44 @@ class _AdminOrdersSectionState extends ConsumerState<AdminOrdersSection> {
           .map((item) => item['status']?.toString() ?? 'pending_vendor')
           .join(', '),
     'Service': row['service_code'] ?? '—',
-    'Address': row['address_text'] ?? row['location'] ?? '—',
-    'Coordinates': row['latitude'] == null || row['longitude'] == null
-        ? 'Not provided'
-        : '${row['latitude']}, ${row['longitude']}',
+    'Location': displayLocationLabel(
+      candidates: [row['address_text'], row['location']],
+      hasCoordinates: row['latitude'] != null && row['longitude'] != null,
+    ),
     'Delivery date': row['scheduled_for'] ?? '—',
     'Cancellation reason':
         row['cancellation_reason'] ?? row['cancellationReason'] ?? '—',
-    'Vendor': row['vendor_id'] ?? 'Unassigned',
-    'Vehicle': row['vehicle_id'] ?? 'Unassigned',
-    'Driver': row['driver_id'] ?? 'Unassigned',
+    'Vendor': displayAssignedEntity(
+      record: row,
+      idKey: 'vendor_id',
+      labelKeys: const ['vendor_name', 'vendorName', 'vendor_business_name'],
+      relatedKey: 'vendor',
+      relatedLabelKeys: const ['business_name', 'businessName', 'name'],
+    ),
+    'Vehicle': displayAssignedEntity(
+      record: row,
+      idKey: 'vehicle_id',
+      labelKeys: const [
+        'vehicle_number',
+        'vehicleNumber',
+        'registration_number',
+        'registrationNumber',
+      ],
+      relatedKey: 'vehicle',
+      relatedLabelKeys: const [
+        'registration_number',
+        'registrationNumber',
+        'vehicle_number',
+        'vehicleNumber',
+      ],
+    ),
+    'Driver': displayAssignedEntity(
+      record: row,
+      idKey: 'driver_id',
+      labelKeys: const ['driver_name', 'driverName'],
+      relatedKey: 'driver',
+      relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+    ),
   };
 
   Future<void> _assignOrder(Map row) async {

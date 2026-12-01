@@ -1,4 +1,5 @@
 import 'booking.dart';
+import 'display_label.dart';
 
 class VendorOrder {
   const VendorOrder({
@@ -96,11 +97,14 @@ class VendorOrder {
           (json['reference'] ??
                   parentOrderMap['reference'] ??
                   nestedOrderMap['reference'] ??
-                  json['id'] ??
-                  '')
+                  'Order')
               .toString(),
       serviceCode: (json['service_code'] ?? json['service'] ?? '').toString(),
-      address: (json['address_text'] ?? json['location'] ?? '').toString(),
+      address: displayLocationLabel(
+        candidates: [json['address_text'], json['location']],
+        hasCoordinates: json['latitude'] != null && json['longitude'] != null,
+        fallback: '',
+      ),
       status: _normalizeVendorOrderStatus(json['status']),
       statusMessage: json['statusMessage']?.toString(),
       amountPaise: _vendorAmountPaise(json),
@@ -113,11 +117,32 @@ class VendorOrder {
       ),
       vehicleId: (json['vehicle_id'] ?? json['vehicleId'])?.toString(),
       driverId: (json['driver_id'] ?? json['driverId'])?.toString(),
-      vehicle:
-          (json['vehicle'] ?? json['vehicleName'] ?? json['assignedVehicle'])
-              ?.toString(),
-      driver: (json['driver'] ?? json['driverName'] ?? json['assignedDriver'])
-          ?.toString(),
+      vehicle: displayEntityLabel(
+        json,
+        idKeys: const ['vehicle_id', 'vehicleId'],
+        labelKeys: const [
+          'vehicle_number',
+          'vehicleNumber',
+          'registration_number',
+          'registrationNumber',
+          'vehicleName',
+          'assignedVehicle',
+        ],
+        relatedKey: 'vehicle',
+        relatedLabelKeys: const [
+          'vehicle_number',
+          'vehicleNumber',
+          'registration_number',
+          'registrationNumber',
+        ],
+      ),
+      driver: displayEntityLabel(
+        json,
+        idKeys: const ['driver_id', 'driverId'],
+        labelKeys: const ['driver_name', 'driverName', 'assignedDriver'],
+        relatedKey: 'driver',
+        relatedLabelKeys: const ['full_name', 'fullName', 'name'],
+      ),
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
       cancellationReason:

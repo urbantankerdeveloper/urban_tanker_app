@@ -7,6 +7,14 @@ void main() {
     expect(AuthFeatureFlags.newUiEnabled, AuthFeatureFlags.richUi);
   });
 
+  test('map restriction follows its build-time flag', () {
+    const expected = bool.fromEnvironment(
+      'RESTRICT_MAP_TO_CHENNAI',
+      defaultValue: true,
+    );
+    expect(AuthFeatureFlags.restrictMapToChennai, expected);
+  });
+
   test('both shared themes use Material 3 and honor reduced-motion mode', () {
     for (final theme in [buildLightTheme(), buildDarkTheme()]) {
       expect(theme.useMaterial3, isTrue);

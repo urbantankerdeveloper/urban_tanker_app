@@ -1,3 +1,5 @@
+import 'display_label.dart';
+
 class DispatcherOrder {
   const DispatcherOrder({
     required this.id,
@@ -30,13 +32,18 @@ class DispatcherOrder {
   factory DispatcherOrder.fromJson(Map<String, dynamic> json) =>
       DispatcherOrder(
         id: (json['id'] ?? '').toString(),
-        reference: (json['reference'] ?? json['id'] ?? '').toString(),
+        reference: (json['reference'] ?? 'Order').toString(),
         status: (json['status'] ?? 'pending_vendor').toString(),
         serviceCode: (json['service_code'] ?? '').toString(),
-        address: (json['address_text'] ?? '').toString(),
+        address: displayLocationLabel(
+          candidates: [json['address_text'], json['location']],
+          hasCoordinates: json['latitude'] != null && json['longitude'] != null,
+          fallback: '',
+        ),
         amountPaise: (json['quoted_amount_paise'] as num?)?.toInt() ?? 0,
-        scheduledFor:
-            DateTime.tryParse((json['scheduled_for'] ?? '').toString()),
+        scheduledFor: DateTime.tryParse(
+          (json['scheduled_for'] ?? '').toString(),
+        ),
         vendorId: json['vendor_id']?.toString(),
         vehicleId: json['vehicle_id']?.toString(),
         driverId: json['driver_id']?.toString(),
@@ -48,13 +55,13 @@ class DispatcherOrder {
   double get amountRupees => amountPaise / 100;
 
   List<String> get allowedNextStatuses => switch (status) {
-        'pending_vendor' => const ['vendor_assigned', 'accepted'],
-        'vendor_assigned' => const ['accepted'],
-        'accepted' => const ['en_route'],
-        'en_route' => const ['arrived'],
-        'arrived' => const ['delivered'],
-        _ => const [],
-      };
+    'pending_vendor' => const ['vendor_assigned', 'accepted'],
+    'vendor_assigned' => const ['accepted'],
+    'accepted' => const ['en_route'],
+    'en_route' => const ['arrived'],
+    'arrived' => const ['delivered'],
+    _ => const [],
+  };
 }
 
 class DispatcherAlert {
@@ -78,7 +85,7 @@ class DispatcherAlert {
   factory DispatcherAlert.fromJson(Map<String, dynamic> json) =>
       DispatcherAlert(
         id: (json['id'] ?? '').toString(),
-        reference: (json['reference'] ?? json['id'] ?? '').toString(),
+        reference: (json['reference'] ?? 'Alert').toString(),
         status: (json['status'] ?? '').toString(),
         createdAt: DateTime.tryParse((json['created_at'] ?? '').toString()),
         updatedAt: DateTime.tryParse((json['updated_at'] ?? '').toString()),

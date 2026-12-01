@@ -30,4 +30,37 @@ void main() {
     expect(details, contains('Record ID: booking-123'));
     expect(details, contains('Vendor ID: vendor-456'));
   });
+
+  test('record details replace numeric coordinates with a location label', () {
+    final details = formatRecordDetails({
+      'latitude': 13.0827,
+      'longitude': 80.2707,
+    });
+
+    expect(details, contains('Location: Pinned map location'));
+    expect(details, isNot(contains('13.0827')));
+    expect(details, isNot(contains('80.2707')));
+  });
+
+  test('record details prefer an existing location label over coordinates', () {
+    final details = formatRecordDetails({
+      'address_text': 'Anna Nagar, Chennai',
+      'latitude': 13.0827,
+      'longitude': 80.2707,
+    });
+
+    expect(details, contains('Location: Anna Nagar, Chennai'));
+    expect(details, isNot(contains('13.0827')));
+    expect(details, isNot(contains('80.2707')));
+  });
+
+  test('record details suppress coordinate-pair location strings', () {
+    final details = formatRecordDetails({
+      'location': '13.0827, 80.2707',
+    });
+
+    expect(details, 'Location: Pinned map location');
+    expect(details, isNot(contains('13.0827')));
+    expect(details, isNot(contains('80.2707')));
+  });
 }
