@@ -106,7 +106,9 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp>
               children: [
                 ConnectivityBanner(child: child ?? const SizedBox.shrink()),
                 if (controller.sessionLocked)
-                  AppLockScreen(controller: controller),
+                  Positioned.fill(
+                    child: AppLockOverlay(controller: controller),
+                  ),
               ],
             ),
           ),

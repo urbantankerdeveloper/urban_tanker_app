@@ -90,6 +90,50 @@ void main() {
     expect(controller.sessionLocked, isFalse);
   });
 
+  testWidgets('the lock overlay works across repeat lock cycles',
+      (tester) async {
+    final controller = await _lockedController();
+    controller.user = const SessionUser(
+      id: 'user-1',
+      name: 'Test User',
+      username: 'test',
+      role: WorkspaceRole.customer,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) => Stack(
+            fit: StackFit.expand,
+            children: [
+              child ?? const SizedBox.shrink(),
+              if (controller.sessionLocked)
+                Positioned.fill(
+                  child: AppLockOverlay(controller: controller),
+                ),
+            ],
+          ),
+        ),
+        home: const SizedBox.shrink(),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.byTooltip('Delete digit'), findsOneWidget);
+
+    controller.unlockSession();
+    await tester.pump();
+    expect(find.byTooltip('Delete digit'), findsNothing);
+
+    controller.lockSession();
+    await tester.pump();
+    expect(find.byTooltip('Delete digit'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await _enter(tester, '9999');
+    expect(tester.takeException(), isNull);
+  });
+
   test('brief app switching does not lock the session', () async {
     final controller = await _lockedController();
     controller.user = const SessionUser(

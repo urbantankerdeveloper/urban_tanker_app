@@ -19,6 +19,25 @@ class AppLockScreen extends StatefulWidget {
   State<AppLockScreen> createState() => _AppLockScreenState();
 }
 
+class AppLockOverlay extends StatelessWidget {
+  const AppLockOverlay({required this.controller, super.key});
+
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return HeroControllerScope.none(
+      child: Navigator(
+        onGenerateRoute: (_) => PageRouteBuilder<void>(
+          pageBuilder: (_, __, ___) => AppLockScreen(controller: controller),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ),
+      ),
+    );
+  }
+}
+
 class _AppLockScreenState extends State<AppLockScreen> {
   String _pin = '';
   bool _checking = false;
