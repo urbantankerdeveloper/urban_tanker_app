@@ -1,0 +1,213 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../core/widgets/placeholder_screen.dart';
+import '../features/customer/booking/presentation/customer_booking_screen.dart';
+import '../features/customer/home/presentation/customer_home_screen.dart';
+import '../features/customer/tracking/presentation/customer_tracking_screen.dart';
+import '../features/customer/account/presentation/customer_account_screen.dart';
+import '../features/customer/bookings/presentation/customer_bookings_screen.dart';
+import '../features/customer/plans/presentation/customer_plans_screen.dart';
+import '../features/partner/driver/presentation/driver_dashboard_screen.dart';
+import '../features/partner/onboarding/presentation/driver_registration_screen.dart';
+import '../features/auth/domain/entities/auth_challenge.dart';
+import '../features/auth/domain/entities/auth_session.dart';
+import '../features/auth/presentation/auth_controller.dart';
+import '../features/auth/presentation/auth_screen.dart';
+import '../features/auth/presentation/email_password_screen.dart';
+import '../features/auth/presentation/otp_verification_screen.dart';
+import '../features/vendor/fleet/presentation/vendor_dashboard_screen.dart';
+
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshListenable = _AuthRouterRefresh(ref);
+  final router = GoRouter(
+    initialLocation: '/auth/customer',
+    refreshListenable: refreshListenable,
+    redirect: (context, state) {
+      final session = ref.read(authControllerProvider).asData?.value;
+      final location = state.matchedLocation;
+
+      if (session == null) {
+        return location.startsWith('/auth') ? null : '/auth/customer';
+      }
+
+      if (location.startsWith('/auth') || location == '/') {
+        return '/home/${session.role.routeSegment}';
+      }
+
+      if (location.startsWith('/customer/') &&
+          session.role != UserRole.customer) {
+        return '/home/${session.role.routeSegment}';
+      }
+
+      if (location.startsWith('/home/')) {
+        final requestedRole = userRoleFromRouteSegment(
+          state.pathParameters['role'],
+        );
+        if (requestedRole != session.role) {
+          return '/home/${session.role.routeSegment}';
+        }
+      }
+
+      return null;
+    },
+    routes: [
+      GoRoute(path: '/', builder: (context, state) => const SizedBox.shrink()),
+      GoRoute(
+        path: '/auth/customer',
+        builder: (context, state) => const AuthScreen(isPartner: false),
+      ),
+      GoRoute(
+        path: '/auth/partner',
+        builder: (context, state) => const AuthScreen(isPartner: true),
+      ),
+      GoRoute(
+        path: '/auth/password',
+        builder: (context, state) => EmailPasswordScreen(
+          role:
+              userRoleFromRouteSegment(state.uri.queryParameters['role']) ??
+              UserRole.customer,
+        ),
+      ),
+      GoRoute(
+        path: '/auth/otp',
+        builder: (context, state) {
+          final challenge = state.extra;
+          if (challenge is! AuthChallenge) {
+            return const AuthScreen(isPartner: false);
+          }
+          return OtpVerificationScreen(challenge: challenge);
+        },
+      ),
+      GoRoute(
+        path: '/partner/register-driver',
+        builder: (context, state) => const DriverRegistrationScreen(),
+      ),
+      GoRoute(
+        path: '/home/:role',
+        builder: (context, state) {
+          final role = userRoleFromRouteSegment(state.pathParameters['role']);
+          final resolvedRole = role ?? UserRole.customer;
+          return switch (resolvedRole) {
+            UserRole.customer => const CustomerHomeScreen(),
+            UserRole.vendor => const VendorDashboardScreen(),
+            UserRole.deliveryPartner => const DriverDashboardScreen(),
+          };
+        },
+      ),
+      GoRoute(
+        path: '/customer/bookings',
+        builder: (context, state) => const CustomerBookingsScreen(),
+      ),
+      GoRoute(
+        path: '/customer/plans',
+        builder: (context, state) => const CustomerPlansScreen(),
+      ),
+      GoRoute(
+        path: '/customer/account',
+        builder: (context, state) => const CustomerAccountScreen(),
+      ),
+      GoRoute(
+        path: '/customer/booking',
+        builder: (context, state) => CustomerBookingScreen(
+          initialServiceCode: state.uri.queryParameters['service'],
+        ),
+      ),
+      GoRoute(
+        path: '/customer/tracking',
+        builder: (context, state) {
+          final bookingId = state.uri.queryParameters['id'];
+          if (bookingId == null || bookingId.isEmpty) {
+            return const PlaceholderScreen(screenName: 'Delivery tracking');
+          }
+          return CustomerTrackingScreen(
+            bookingId: bookingId,
+            reference: state.uri.queryParameters['reference'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/placeholder/:name',
+        builder: (context, state) => PlaceholderScreen(
+          screenName: _placeholderName(state.pathParameters['name']),
+          action: state.pathParameters['name'] == 'account'
+              ? const _SignOutAction()
+              : null,
+        ),
+      ),
+    ],
+  );
+
+  ref.onDispose(() {
+    router.dispose();
+    refreshListenable.dispose();
+  });
+  return router;
+});
+
+class _AuthRouterRefresh extends ChangeNotifier {
+  _AuthRouterRefresh(Ref ref) {
+    ref.listen(authControllerProvider, (previous, next) => notifyListeners());
+  }
+}
+
+class _SignOutAction extends ConsumerWidget {
+  const _SignOutAction();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return TextButton(
+      onPressed: () async {
+        await ref.read(authControllerProvider.notifier).signOut();
+        if (context.mounted) context.go('/auth/customer');
+      },
+      child: const Text('Sign out'),
+    );
+  }
+}
+
+String _placeholderName(String? routeName) {
+  final name = routeName ?? 'Feature';
+  return name
+      .split('-')
+      .map(
+        (word) => word.isEmpty
+            ? word
+            : '${word[0].toUpperCase()}${word.substring(1)}',
+      )
+      .join(' ');
+}
+
+class RoleHomePlaceholderScreen extends ConsumerWidget {
+  const RoleHomePlaceholderScreen({required this.role, super.key});
+
+  final UserRole role;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PlaceholderScreen(
+      screenName: '${role.label} home',
+      action: TextButton(
+        onPressed: () async {
+          try {
+            await ref.read(authControllerProvider.notifier).signOut();
+            if (context.mounted) {
+              context.go('/auth/customer');
+            }
+          } on PlatformException {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Unable to clear saved credentials.'),
+                ),
+              );
+            }
+          }
+        },
+        child: const Text('Sign out'),
+      ),
+    );
+  }
+}

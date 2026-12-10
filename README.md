@@ -1,0 +1,118 @@
+# Urban Tanker
+
+Flutter application for Urban Tanker customers, vendors, and delivery
+partners. The project uses Riverpod, GoRouter, Dio, secure token storage,
+Google Maps, and Razorpay.
+
+## Run locally
+
+Install Flutter 3.50 or newer, then restore packages:
+
+```powershell
+flutter pub get
+```
+
+The app loads client configuration from `.env` using `flutter_dotenv`. It uses
+`http://localhost:8080/api` in development and
+`https://api.urbantanker.in/api` in release builds. Override `API_BASE_URL` in
+`.env` when using a different backend; include its `/api` path. The run helper
+generates a sanitized runtime env asset from the client settings only.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1
+```
+
+The API base URL serves authentication, bookings, plans, payments, tracking,
+vendor operations, and independent-driver workflows. `SOCKET_BASE_URL` is
+reserved for realtime integration.
+
+Independent-driver registration and operations require the additive backend
+migrations `20261210_add_driver_role.sql` and
+`20261211_add_independent_driver_workflows.sql` to be applied first. New driver
+accounts remain unavailable until reviewed by an administrator. The backend
+exposes registration, dashboard, availability, offer acceptance, trip status,
+location, delivery verification, and administrator review endpoints. Location
+updates currently run only while the app is foregrounded; persistent background
+tracking and push-based driver offers are not implemented.
+
+Android reads the native Google Maps key from the `GOOGLE_MAPS_API_KEY`
+environment variable at Gradle build time. For iOS, set the `GOOGLE_MAPS_API_KEY`
+Xcode build setting so `Info.plist` can substitute it. Restrict each key to the
+appropriate Maps SDK and app bundle identifier/package.
+
+## Mobile push notifications
+
+The app uses the existing backend OneSignal integration (which uses FCM on
+Android and APNs on iOS). Set the public OneSignal app ID in `.env`:
+
+```env
+ONESIGNAL_APP_ID=your-onesignal-app-id
+```
+
+The app requests notification permission after sign-in, registers the
+OneSignal subscription with the authenticated `POST /api/devices/register`
+endpoint, refreshes changed subscriptions, and deactivates the device on
+sign-out. Notification taps open the related customer booking when a
+`bookingId` is included, otherwise they open the signed-in role's home screen.
+
+Configure Android FCM credentials and iOS APNs credentials in the OneSignal
+dashboard, and enable the Push Notifications capability for the iOS app in
+Xcode. The backend must also have `ONESIGNAL_APP_ID` and
+`ONESIGNAL_REST_API_KEY` configured. These provider settings are required for
+delivery; a successful Flutter build alone does not verify push delivery.
+
+The local `.env` is ignored by Git. Copy `.env.example` to `.env`, then run from
+a terminal with the helper. It creates the dotenv asset, supplies the Android
+Maps key to Gradle, and cleans up the generated Web Maps loader after Web runs:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1
+```
+
+To run Flutter Web in Chrome, use the browser-restricted key from `.env`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1 -Web
+```
+
+For a fresh checkout, copy `.env.example` to `.env` and add the Android and
+browser-restricted keys. The VS Code launch configurations forward the
+appropriate key as a Dart define. For debugging, load both local values into
+the VS Code process before starting VS Code:
+
+```powershell
+$maps = Get-Content .env -Raw | ConvertFrom-StringData
+$env:GOOGLE_MAPS_API_KEY = $maps.GOOGLE_MAPS_API_KEY
+code .
+```
+
+Restart VS Code after changing the keys. Restrict the web key by HTTP referrer;
+use an iOS-specific key if enabling Maps on iOS.
+
+The Razorpay key ID and secret belong in backend configuration. The app obtains
+the public key ID and payment order details from the API; do not put payment
+secrets in Dart defines or source control.
+
+Mock authentication is disabled by default. It can be enabled for local
+authentication UI work only:
+
+```powershell
+flutter run --dart-define=MOCK_AUTH=true
+```
+
+This only substitutes the authentication repository; API-backed customer and
+vendor screens still require a configured backend. Never enable mock auth in a
+release build.
+
+## Validation
+
+```powershell
+dart format --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md), the approved
+[`design tokens`](docs/design_tokens.md), the
+[`backend analysis`](docs/backend_analysis.md), and the PDFs in [`design/`](design/).

@@ -1,0 +1,54 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "prepare Flutter environment",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\tool\\prepare_flutter_env.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "prepare Flutter Web Maps key",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\tool\\prepare_web_maps.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "prepare Flutter Web dotenv environment",
+      "type": "process",
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\tool\\prepare_flutter_env.ps1",
+        "-Web"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "prepare Flutter Web environment",
+      "dependsOn": [
+        "prepare Flutter Web dotenv environment",
+        "prepare Flutter Web Maps key"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}
