@@ -71,9 +71,26 @@ class ApiClient {
       ),
     );
     dio.interceptors.add(ApiErrorInterceptor());
+    if (config.mockAuthEnabled) {
+      dio.interceptors.add(_MockAuthRequestBlocker());
+    }
   }
 
   final Dio dio;
+}
+
+class _MockAuthRequestBlocker extends Interceptor {
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    handler.reject(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.cancel,
+        error:
+            'API requests are disabled while mock authentication is enabled.',
+      ),
+    );
+  }
 }
 
 class _SessionInterceptor extends Interceptor {

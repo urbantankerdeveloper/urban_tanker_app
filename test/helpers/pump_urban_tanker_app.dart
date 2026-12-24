@@ -12,7 +12,9 @@ Future<void> pumpUrbanTankerApp(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        authRepositoryProvider.overrideWithValue(MockAuthRepository()),
+        authRepositoryProvider.overrideWithValue(
+          MockAuthRepository(allowArbitraryCredentials: true),
+        ),
         customerRepositoryProvider.overrideWithValue(_TestCustomerRepository()),
       ],
       child: const UrbanTankerApp(),

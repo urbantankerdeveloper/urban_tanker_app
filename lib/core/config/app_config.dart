@@ -30,7 +30,10 @@ class AppConfig {
       socketBaseUrl = _configuredValue('SOCKET_BASE_URL'),
       googleMapsApiKey = _configuredValue('GOOGLE_MAPS_API_KEY'),
       oneSignalAppId = _configuredValue('ONESIGNAL_APP_ID'),
-      mockAuthEnabled = _configuredValue('MOCK_AUTH').toLowerCase() == 'true';
+      mockAuthEnabled =
+          !kReleaseMode &&
+          (const bool.fromEnvironment('MOCK_AUTH') ||
+              _configuredValue('MOCK_AUTH').toLowerCase() == 'true');
 
   final String appEnvironment;
   final String apiBaseUrl;

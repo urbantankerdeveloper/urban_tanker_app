@@ -93,16 +93,23 @@ The Razorpay key ID and secret belong in backend configuration. The app obtains
 the public key ID and payment order details from the API; do not put payment
 secrets in Dart defines or source control.
 
-Mock authentication is disabled by default. It can be enabled for local
-authentication UI work only:
+Mock authentication is disabled by default. For local UI testing only, run:
 
 ```powershell
 flutter run --dart-define=MOCK_AUTH=true
 ```
 
-This only substitutes the authentication repository; API-backed customer and
-vendor screens still require a configured backend. Never enable mock auth in a
-release build.
+Use these test-only partner accounts:
+
+| Role | Login | Password |
+| --- | --- | --- |
+| Vendor | `vendor@urbantanker.in` | `VendorTestOnly123!` |
+| Driver | `partner@urbantanker.in` | `DriverTestOnly123!` |
+
+The Flutter app has no Admin workspace; use the web portal's Admin test login
+for that role. Mock sessions never access the API, and API-backed screens may
+show unavailable states. Mock authentication is forcibly disabled in release
+builds, even if the define is supplied.
 
 ## Validation
 

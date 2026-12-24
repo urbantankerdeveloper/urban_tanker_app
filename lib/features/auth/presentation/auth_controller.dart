@@ -38,16 +38,20 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     required String password,
     required UserRole role,
   }) async {
+    final mockAuthEnabled = ref.read(appConfigProvider).mockAuthEnabled;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
-      () => ref
+    state = await AsyncValue.guard(() async {
+      if (mockAuthEnabled) {
+        await ref.read(sessionTokenStoreProvider).clear();
+      }
+      return ref
           .read(authRepositoryProvider)
           .signInWithPassword(
             identifier: identifier,
             password: password,
             role: role,
-          ),
-    );
+          );
+    });
   }
 
   Future<AuthChallenge> requestOtp({
