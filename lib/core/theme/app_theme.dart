@@ -9,10 +9,10 @@ abstract final class AppTheme {
     fontFamily: 'Manrope',
     colorScheme:
         ColorScheme.fromSeed(
-          seedColor: AppColors.aqua,
+          seedColor: AppColors.primary,
           brightness: Brightness.light,
         ).copyWith(
-          primary: AppColors.aqua,
+          primary: AppColors.primary,
           onPrimary: AppColors.white,
           secondary: AppColors.teal400,
           onSecondary: AppColors.white,
@@ -26,18 +26,18 @@ abstract final class AppTheme {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: AppColors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.lineStrong),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.line),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.lineStrong),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: AppColors.aqua),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.primary),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),

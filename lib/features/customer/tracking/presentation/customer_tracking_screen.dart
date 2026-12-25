@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -41,6 +43,8 @@ class _CustomerTrackingScreenState
   final _reviewController = TextEditingController();
   late final Future<String> _mapStyle;
   Timer? _refreshTimer;
+  Timer? _otpTimer;
+  io.Socket? _socket;
   CustomerTracking? _tracking;
   String? _deliveryOtp;
   String? _error;
@@ -49,6 +53,8 @@ class _CustomerTrackingScreenState
   bool _fetching = false;
   bool _requestingOtp = false;
   bool _submittingRating = false;
+  bool _otpHidden = false;
+  int _otpSeconds = 300;
 
   @override
   void initState() {
@@ -59,13 +65,42 @@ class _CustomerTrackingScreenState
       const Duration(seconds: 15),
       (_) => unawaited(_refreshTracking()),
     );
+    _otpTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_otpSeconds > 0) {
+        setState(() => _otpSeconds--);
+      }
+    });
+    _connectLiveUpdates();
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    _otpTimer?.cancel();
+    _socket?.disconnect();
+    _socket?.dispose();
     _reviewController.dispose();
     super.dispose();
+  }
+
+  void _connectLiveUpdates() {
+    final socketUrl = ref.read(appConfigProvider).socketBaseUrl;
+    if (socketUrl.isEmpty) return;
+    _socket = io.io(
+      socketUrl,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .disableAutoConnect()
+          .build(),
+    );
+    _socket!
+      ..onConnect((_) {
+        _socket?.emit('subscribe_booking', {'bookingId': widget.bookingId});
+      })
+      ..on('booking_updated', (_) => unawaited(_refreshTracking()))
+      ..on('tracking_updated', (_) => unawaited(_refreshTracking()))
+      ..connect();
   }
 
   Future<void> _refreshTracking() async {
@@ -121,7 +156,13 @@ class _CustomerTrackingScreenState
       final code = await ref
           .read(customerRepositoryProvider)
           .requestDeliveryOtp(widget.bookingId);
-      if (mounted) setState(() => _deliveryOtp = code);
+      if (mounted) {
+        setState(() {
+          _deliveryOtp = code;
+          _otpHidden = false;
+          _otpSeconds = 300;
+        });
+      }
     } on CustomerRequestException catch (error) {
       if (mounted) setState(() => _error = error.message);
     } on FormatException catch (error) {
@@ -164,16 +205,33 @@ class _CustomerTrackingScreenState
     final config = ref.watch(appConfigProvider);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.reference == null || widget.reference!.isEmpty
-              ? 'Track delivery'
-              : 'Order ${widget.reference}',
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'Back',
+        ),
+        title: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.teal50,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Text(
+            widget.reference == null || widget.reference!.isEmpty
+                ? 'Tracking'
+                : widget.reference!,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
         ),
         actions: [
           IconButton(
-            tooltip: 'Refresh tracking',
-            onPressed: _refreshTracking,
-            icon: const Icon(Icons.refresh_rounded),
+            tooltip: 'Help',
+            onPressed: () => context.push<void>('/placeholder/support'),
+            icon: const Icon(Icons.info_outline_rounded),
           ),
         ],
       ),
@@ -282,6 +340,10 @@ class _CustomerTrackingScreenState
                           code: _deliveryOtp,
                           isLoading: _requestingOtp,
                           onRequest: _requestOtp,
+                          isHidden: _otpHidden,
+                          secondsRemaining: _otpSeconds,
+                          onToggleHidden: () =>
+                              setState(() => _otpHidden = !_otpHidden),
                         ),
                       ],
                       if (tracking.status == 'delivered') ...[
@@ -306,11 +368,53 @@ class _CustomerTrackingScreenState
                           ),
                         ),
                       ],
+                      const SizedBox(height: 20),
+                      _InvoiceCard(reference: widget.reference),
                     ],
                   ),
                 ),
               ],
             ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+          decoration: const BoxDecoration(
+            color: AppColors.white,
+            border: Border(top: BorderSide(color: AppColors.line)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      context.push<void>('/placeholder/reschedule'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    side: const BorderSide(color: AppColors.lineStrong),
+                  ),
+                  child: const Text('Reschedule'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => context.push<void>('/placeholder/support'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  icon: const Icon(Icons.support_agent_rounded),
+                  label: const Text('Need help'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -444,7 +548,19 @@ class _DriverCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.verified_user_outlined, color: AppColors.aqua),
+          IconButton(
+            tooltip: 'Call',
+            onPressed: null,
+            icon: const Icon(Icons.call_outlined, color: AppColors.primary),
+          ),
+          IconButton(
+            tooltip: 'Message',
+            onPressed: null,
+            icon: const Icon(
+              Icons.chat_bubble_outline,
+              color: AppColors.primary,
+            ),
+          ),
         ],
       ),
     );
@@ -470,11 +586,17 @@ class _DeliveryOtpCard extends StatelessWidget {
     required this.code,
     required this.isLoading,
     required this.onRequest,
+    required this.isHidden,
+    required this.secondsRemaining,
+    required this.onToggleHidden,
   });
 
   final String? code;
   final bool isLoading;
   final VoidCallback onRequest;
+  final bool isHidden;
+  final int secondsRemaining;
+  final VoidCallback onToggleHidden;
 
   @override
   Widget build(BuildContext context) {
@@ -506,15 +628,104 @@ class _DeliveryOtpCard extends StatelessWidget {
               onPressed: isLoading ? null : onRequest,
               child: Text(isLoading ? 'Requesting…' : 'Get delivery OTP'),
             )
-          else
-            SelectableText(
-              code!,
+          else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                isHidden ? '••••' : code!,
+                style: const TextStyle(
+                  color: AppColors.white,
+                  fontFamily: 'IBMPlexMono',
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 8,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: onToggleHidden,
+                  icon: Icon(
+                    isHidden
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                  ),
+                  label: Text(isHidden ? 'Show OTP' : 'Hide OTP'),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: code!)),
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Copy'),
+                ),
+                TextButton(
+                  onPressed: secondsRemaining == 0 ? onRequest : null,
+                  child: Text(
+                    secondsRemaining == 0
+                        ? 'Resend'
+                        : 'Resend in ${secondsRemaining ~/ 60}:${(secondsRemaining % 60).toString().padLeft(2, '0')}',
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _InvoiceCard extends StatelessWidget {
+  const _InvoiceCard({required this.reference});
+
+  final String? reference;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.line),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Invoice',
+                  style: TextStyle(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Available in My bookings',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          if (reference != null && reference!.isNotEmpty)
+            Text(
+              reference!,
               style: const TextStyle(
-                color: AppColors.ink,
+                color: AppColors.teal700,
                 fontFamily: 'IBMPlexMono',
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 4,
+                fontWeight: FontWeight.w700,
               ),
             ),
         ],

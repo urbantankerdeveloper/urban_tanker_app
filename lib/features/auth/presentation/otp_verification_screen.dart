@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,10 +26,56 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
+  Timer? _resendTimer;
   String? _error;
+  int _resendSeconds = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _codeController.addListener(_onCodeChanged);
+    _startResendTimer();
+  }
+
+  void _onCodeChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _startResendTimer() {
+    _resendTimer?.cancel();
+    setState(() => _resendSeconds = 30);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds == 0) {
+        timer.cancel();
+      } else {
+        setState(() => _resendSeconds--);
+      }
+    });
+  }
+
+  Future<void> _resend() async {
+    if (_resendSeconds > 0) return;
+    try {
+      await ref
+          .read(authControllerProvider.notifier)
+          .requestOtp(
+            phoneNumber: widget.challenge.phoneNumber,
+            role: widget.challenge.role,
+          );
+      _startResendTimer();
+      if (mounted) setState(() => _error = null);
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    }
+  }
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _codeController.dispose();
     _nameController.dispose();
     super.dispose();
@@ -47,6 +95,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
       return;
     }
     final error = ref.read(authControllerProvider).error;
+    if (error == null) {
+      await context.push<void>('/customer/mpin?mode=setup');
+    }
     setState(() {
       _error = error == null
           ? null
@@ -129,9 +180,20 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   PrimaryButton(
                     label: 'Verify code',
                     isBusy: authState.isLoading,
-                    onPressed: _verify,
+                    onPressed: RegExp(r'^\d{6}$').hasMatch(_codeController.text)
+                        ? _verify
+                        : null,
                   ),
                   const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _resendSeconds == 0 ? _resend : null,
+                    child: Text(
+                      _resendSeconds == 0
+                          ? 'Resend code'
+                          : 'Resend code in $_resendSeconds seconds',
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   TextButton(
                     onPressed: () => context.pop(),
                     child: const Text('Change mobile number'),

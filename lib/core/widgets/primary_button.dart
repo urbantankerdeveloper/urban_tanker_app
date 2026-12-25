@@ -21,11 +21,11 @@ class PrimaryButton extends StatelessWidget {
       child: FilledButton(
         onPressed: isBusy ? null : onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.aquaDark,
+          backgroundColor: AppColors.primary,
           foregroundColor: AppColors.white,
           minimumSize: const Size.fromHeight(48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: isBusy

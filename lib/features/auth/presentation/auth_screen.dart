@@ -27,8 +27,22 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   UserRole _partnerRole = UserRole.vendor;
   bool _isRequestingCode = false;
   String? _requestError;
+  bool _isValidPhone = false;
 
   UserRole get _role => widget.isPartner ? _partnerRole : UserRole.customer;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController.addListener(_updatePhoneValidity);
+  }
+
+  void _updatePhoneValidity() {
+    final isValid = RegExp(r'^\d{10}$').hasMatch(_phoneController.text);
+    if (isValid != _isValidPhone) {
+      setState(() => _isValidPhone = isValid);
+    }
+  }
 
   @override
   void dispose() {
@@ -143,8 +157,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     }
 
     return Container(
-      color: AppColors.ink,
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 26),
+      width: double.infinity,
+      color: AppColors.primary,
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 36),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -153,48 +168,63 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             children: [
               Row(
                 children: [
-                  const UrbanTankerBrandMark(),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: UrbanTankerBrandMark(),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    decoration: const BoxDecoration(color: AppColors.white),
-                    child: const Text(
-                      'CUSTOMER',
-                      style: TextStyle(
-                        color: AppColors.teal700,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
+                    alignment: Alignment.center,
+                    child: const UrbanTankerWordmark(height: 16),
                   ),
                 ],
               ),
-              TextButton(
-                onPressed: _callHelp,
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.white,
-                  backgroundColor: AppColors.teal700,
-                  minimumSize: const Size(54, 32),
+              Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(24),
                 ),
-                child: const Text('Help'),
+                child: TextButton(
+                  onPressed: _callHelp,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.white),
+                  child: const Text('Help'),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 54),
           Text(
             'Tanker services, booked and tracked in one place.',
-            style: Theme.of(context).textTheme.headlineSmall
-                ?.copyWith(color: AppColors.white, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.displaySmall?.copyWith(
+              color: AppColors.white,
+              height: 1.08,
+              fontWeight: FontWeight.w800,
+              fontSize: 38,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           Text(
             'Water, sewage and construction tankers delivered on time, with a secure OTP at every drop.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColors.teal100),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: AppColors.white.withValues(alpha: 0.78),
+              height: 1.45,
+            ),
           ),
         ],
       ),
@@ -255,7 +285,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           PrimaryButton(
             label: 'Send code  →',
             isBusy: _isRequestingCode,
-            onPressed: _requestOtp,
+            onPressed: _isValidPhone ? _requestOtp : null,
           ),
           const SizedBox(height: 16),
           _orDivider(context),

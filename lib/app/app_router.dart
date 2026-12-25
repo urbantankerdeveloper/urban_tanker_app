@@ -7,6 +7,7 @@ import '../core/widgets/placeholder_screen.dart';
 import '../features/customer/booking/presentation/customer_booking_screen.dart';
 import '../features/customer/home/presentation/customer_home_screen.dart';
 import '../features/customer/tracking/presentation/customer_tracking_screen.dart';
+import '../features/customer/payment/presentation/customer_payment_screen.dart';
 import '../features/customer/account/presentation/customer_account_screen.dart';
 import '../features/customer/bookings/presentation/customer_bookings_screen.dart';
 import '../features/customer/plans/presentation/customer_plans_screen.dart';
@@ -18,6 +19,7 @@ import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/auth_screen.dart';
 import '../features/auth/presentation/email_password_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
+import '../features/auth/presentation/mpin_screen.dart';
 import '../features/vendor/fleet/presentation/vendor_dashboard_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -82,6 +84,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: '/customer/mpin',
+        builder: (context, state) => MpinScreen(
+          mode: state.uri.queryParameters['mode'] == 'unlock'
+              ? MpinMode.unlock
+              : MpinMode.setup,
+        ),
+      ),
+      GoRoute(
         path: '/partner/register-driver',
         builder: (context, state) => const DriverRegistrationScreen(),
       ),
@@ -125,6 +135,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return CustomerTrackingScreen(
             bookingId: bookingId,
             reference: state.uri.queryParameters['reference'],
+          );
+        },
+      ),
+      GoRoute(
+        path: '/customer/payment',
+        builder: (context, state) {
+          final bookingId = state.uri.queryParameters['id'];
+          if (bookingId == null || bookingId.isEmpty) {
+            return const PlaceholderScreen(screenName: 'Payment');
+          }
+          final amount = int.tryParse(
+            state.uri.queryParameters['amount'] ?? '',
+          );
+          return CustomerPaymentScreen(
+            bookingId: bookingId,
+            reference: state.uri.queryParameters['reference'],
+            amountPaise: amount,
           );
         },
       ),

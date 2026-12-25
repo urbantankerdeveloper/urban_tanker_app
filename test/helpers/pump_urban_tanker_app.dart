@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:urban_tanker_app/app/urban_tanker_app.dart';
@@ -9,6 +11,10 @@ import 'package:urban_tanker_app/features/auth/data/mock_auth_repository.dart';
 import 'package:urban_tanker_app/features/auth/presentation/auth_controller.dart';
 
 Future<void> pumpUrbanTankerApp(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(360, 640);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [

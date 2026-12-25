@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -32,8 +31,8 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
   final _detailsController = TextEditingController();
   final _phoneController = TextEditingController();
   final _otpController = TextEditingController();
+  final _customerNameController = TextEditingController();
   final _idempotencyKey = _uuid.v4();
-  late final Razorpay _razorpay;
 
   CustomerService? _service;
   DateTime _deliveryDate = DateTime.now().add(const Duration(days: 1));
@@ -49,17 +48,14 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
   bool _verifyingOtp = false;
   bool _loadingQuote = false;
   bool _submitting = false;
-  bool _startingPayment = false;
-  String? _pendingBookingId;
-  String? _pendingPaymentOrderId;
+  bool _bookingForSelf = true;
+  bool _priorityBooking = false;
+  int _tankerCount = 1;
+  String _siteType = 'Home';
 
   @override
   void initState() {
     super.initState();
-    _razorpay = Razorpay()
-      ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaymentSuccess)
-      ..on(Razorpay.EVENT_PAYMENT_ERROR, _onPaymentError)
-      ..on(Razorpay.EVENT_EXTERNAL_WALLET, _onExternalWallet);
     if (widget.initialServiceCode != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final services = ref.read(customerServicesProvider).asData?.value;
@@ -77,12 +73,12 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
 
   @override
   void dispose() {
-    _razorpay.clear();
     _locationController.dispose();
     _capacityController.dispose();
     _detailsController.dispose();
     _phoneController.dispose();
     _otpController.dispose();
+    _customerNameController.dispose();
     super.dispose();
   }
 
@@ -232,6 +228,12 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           ? null
           : _phoneController.text.trim(),
       phoneVerificationChallengeId: _phoneChallengeId,
+      customerName: _bookingForSelf
+          ? null
+          : _customerNameController.text.trim(),
+      siteType: _siteType,
+      priority: _priorityBooking,
+      tankerCount: _tankerCount,
     );
   }
 
@@ -281,8 +283,16 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           );
       if (!mounted) return;
       if (_paymentMethod == 'gateway') {
-        _pendingBookingId = receipt.id;
-        await _startPayment(receipt.id);
+        context.go(
+          Uri(
+            path: '/customer/payment',
+            queryParameters: {
+              'id': receipt.id,
+              'reference': receipt.reference,
+              'amount': _quote!.totalPaise.toString(),
+            },
+          ).toString(),
+        );
       } else {
         _openTracking(receipt.id, receipt.reference);
       }
@@ -294,87 +304,6 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  Future<void> _startPayment(String bookingId) async {
-    setState(() {
-      _startingPayment = true;
-      _error = null;
-    });
-    try {
-      final order = await ref
-          .read(customerRepositoryProvider)
-          .createPaymentOrder(bookingId);
-      _pendingPaymentOrderId = order.id;
-      _razorpay.open({
-        'key': order.keyId,
-        'amount': order.amountPaise,
-        'currency': order.currency,
-        'order_id': order.id,
-        'name': 'Urban Tanker',
-        'description': _service?.name ?? 'Tanker service',
-        'prefill': {'contact': _phoneController.text.trim()},
-      });
-    } on CustomerRequestException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Online payment could not be started.');
-      }
-    } finally {
-      if (mounted) setState(() => _startingPayment = false);
-    }
-  }
-
-  void _onPaymentSuccess(PaymentSuccessResponse response) {
-    unawaited(_verifyPayment(response));
-  }
-
-  Future<void> _verifyPayment(PaymentSuccessResponse response) async {
-    final orderId = response.orderId ?? _pendingPaymentOrderId;
-    final paymentId = response.paymentId;
-    final signature = response.signature;
-    if (orderId == null || paymentId == null || signature == null) {
-      setState(() => _error = 'Payment confirmation is incomplete.');
-      return;
-    }
-    setState(() {
-      _startingPayment = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(customerRepositoryProvider)
-          .verifyPayment(
-            orderId: orderId,
-            paymentId: paymentId,
-            signature: signature,
-          );
-      final bookingId = _pendingBookingId;
-      if (bookingId != null && mounted) {
-        _openTracking(bookingId, '');
-      }
-    } on CustomerRequestException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    } finally {
-      if (mounted) setState(() => _startingPayment = false);
-    }
-  }
-
-  void _onPaymentError(PaymentFailureResponse response) {
-    if (mounted) {
-      setState(() {
-        _error = 'Payment was not completed. You can retry without rebooking.';
-      });
-    }
-  }
-
-  void _onExternalWallet(ExternalWalletResponse response) {
-    if (mounted) {
-      setState(() {
-        _error = 'Complete payment with the selected wallet to continue.';
-      });
     }
   }
 
@@ -416,11 +345,23 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            LinearProgressIndicator(
-              value: (_step + 1) / 4,
-              minHeight: 3,
-              color: AppColors.aqua,
-              backgroundColor: AppColors.teal50,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+              child: Row(
+                children: List.generate(4, (index) {
+                  final complete = index <= _step;
+                  return Expanded(
+                    child: Container(
+                      height: 4,
+                      margin: EdgeInsets.only(right: index == 3 ? 0 : 6),
+                      decoration: BoxDecoration(
+                        color: complete ? AppColors.primary : AppColors.line,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  );
+                }),
+              ),
             ),
             Expanded(
               child: ListView(
@@ -480,7 +421,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
                                 ? 'Continue to payment'
                                 : 'Place booking'
                           : 'Continue',
-                      isBusy: _loadingQuote || _submitting || _startingPayment,
+                      isBusy: _loadingQuote || _submitting,
                       onPressed: _step == 3
                           ? _quote == null
                                 ? _loadQuote
@@ -542,6 +483,42 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          'Who is this booking for?',
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Booking for myself'),
+                selected: _bookingForSelf,
+                onSelected: (_) => setState(() => _bookingForSelf = true),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Someone else'),
+                selected: !_bookingForSelf,
+                onSelected: (_) => setState(() => _bookingForSelf = false),
+              ),
+            ),
+          ],
+        ),
+        if (!_bookingForSelf) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _customerNameController,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Customer / company name',
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
         TextField(
           controller: _locationController,
           textCapitalization: TextCapitalization.sentences,
@@ -553,6 +530,68 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           onChanged: (_) => setState(() => _quote = null),
         ),
         const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.my_location_outlined, size: 17),
+              label: const Text('Use current location'),
+            ),
+            OutlinedButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.location_on_outlined, size: 17),
+              label: const Text('Saved address'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Booking type',
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Normal booking'),
+                selected: !_priorityBooking,
+                onSelected: (_) => setState(() => _priorityBooking = false),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: ChoiceChip(
+                label: const Text('Priority booking'),
+                selected: _priorityBooking,
+                onSelected: (_) => setState(() => _priorityBooking = true),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Site type',
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: ['Home', 'Apartment', 'Business', 'Project']
+              .map(
+                (type) => ChoiceChip(
+                  label: Text(type),
+                  selected: _siteType == type,
+                  onSelected: (_) => setState(() => _siteType = type),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        const SizedBox(height: 14),
         TextField(
           controller: _capacityController,
           keyboardType: TextInputType.number,
@@ -562,6 +601,53 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
             prefixIcon: Icon(Icons.water_drop_outlined),
           ),
           onChanged: (_) => setState(() => _quote = null),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: ['3 KL', '6 KL', '9 KL', '12 KL', '15 KL']
+              .map(
+                (capacity) => ChoiceChip(
+                  label: Text(capacity),
+                  selected: _capacityController.text == capacity,
+                  onSelected: (_) => setState(() {
+                    _capacityController.text = capacity;
+                    _quote = null;
+                  }),
+                ),
+              )
+              .toList(growable: false),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            const Text(
+              'Tankers',
+              style: TextStyle(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            IconButton(
+              onPressed: _tankerCount > 1
+                  ? () => setState(() => _tankerCount--)
+                  : null,
+              icon: const Icon(Icons.remove),
+            ),
+            Text(
+              '$_tankerCount',
+              style: const TextStyle(
+                color: AppColors.ink,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            IconButton(
+              onPressed: () => setState(() => _tankerCount++),
+              icon: const Icon(Icons.add),
+            ),
+          ],
         ),
         const SizedBox(height: 14),
         OutlinedButton.icon(

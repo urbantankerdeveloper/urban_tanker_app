@@ -43,6 +43,10 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
           password: _passwordController.text,
           role: widget.role,
         );
+    if (!mounted) return;
+    if (ref.read(authControllerProvider).hasError == false) {
+      await context.push<void>('/customer/mpin?mode=setup');
+    }
   }
 
   @override

@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
-  static const ink = Color(0xFF10343A);
-  static const muted = Color(0xFF567073);
-  static const line = Color(0xFFDCE9E8);
-  static const paper = Color(0xFFF5FBFC);
+  static const ink = Color(0xFF04242A);
+  static const primary = Color(0xFF04464F);
+  static const muted = Color(0xFF737373);
+  static const hint = Color(0xFFA3A3A3);
+  static const line = Color(0xFFE8EEEF);
+  static const lineStrong = Color(0xFFDDE8EA);
+  static const paper = Color(0xFFEEF4F5);
   static const white = Color(0xFFFFFFFF);
   static const aqua = Color(0xFF007C91);
   static const aquaDark = Color(0xFF005C6C);

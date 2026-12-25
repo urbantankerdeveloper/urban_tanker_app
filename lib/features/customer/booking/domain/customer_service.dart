@@ -41,6 +41,10 @@ class BookingDraft {
     this.phoneVerificationChallengeId,
     this.latitude,
     this.longitude,
+    this.customerName,
+    this.siteType,
+    this.priority = false,
+    this.tankerCount = 1,
   });
 
   final CustomerService service;
@@ -53,6 +57,10 @@ class BookingDraft {
   final String? phoneVerificationChallengeId;
   final double? latitude;
   final double? longitude;
+  final String? customerName;
+  final String? siteType;
+  final bool priority;
+  final int tankerCount;
 
   Map<String, Object?> toQuoteJson() => {
     'location': location,
@@ -86,6 +94,11 @@ class BookingDraft {
       'latitude': latitude,
       'longitude': longitude,
     },
+    if (customerName != null && customerName!.isNotEmpty)
+      'customerName': customerName,
+    if (siteType != null && siteType!.isNotEmpty) 'siteType': siteType,
+    'priority': priority,
+    'tankerCount': tankerCount,
   };
 
   static String _dateOnly(DateTime value) {

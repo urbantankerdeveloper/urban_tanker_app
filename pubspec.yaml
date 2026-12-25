@@ -45,6 +45,8 @@ dependencies:
   uuid: ^4.7.0
   onesignal_flutter: ^5.8.1
   flutter_dotenv: ^6.0.2
+  local_auth: ^2.3.0
+  socket_io_client: ^3.1.2
 
 dev_dependencies:
   flutter_test:

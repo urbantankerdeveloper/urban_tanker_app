@@ -14,6 +14,7 @@ void main() {
     );
     expect(find.text('Continue with email or username'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Continue with email or username'));
     await tester.tap(find.text('Continue with email or username'));
     await tester.pumpAndSettle();
 
@@ -23,8 +24,15 @@ void main() {
       'customer@example.com',
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'password');
+    await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+
+    if (find.text('Set up a 4-digit MPIN').evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.text('Set up later'));
+      await tester.tap(find.text('Set up later'));
+      await tester.pumpAndSettle();
+    }
 
     expect(find.text('What service do you need today?'), findsOneWidget);
     await tester.tap(find.text('Account'));
@@ -35,23 +43,35 @@ void main() {
   testWidgets('mobile login validates the ten-digit number', (tester) async {
     await pumpUrbanTankerApp(tester);
 
-    await tester.tap(find.textContaining('Send code'));
+    await tester.enterText(find.byType(TextFormField).first, '123');
     await tester.pumpAndSettle();
 
-    expect(find.text('Enter a valid 10-digit mobile number.'), findsOneWidget);
+    final sendButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Send code  →'),
+    );
+    expect(sendButton.onPressed, isNull);
   });
 
   testWidgets('customer can verify a mobile OTP', (tester) async {
     await pumpUrbanTankerApp(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '9876543210');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('Send code'));
     await tester.tap(find.textContaining('Send code'));
     await tester.pumpAndSettle();
 
     expect(find.text('Verify your mobile number'), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).last, '123456');
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Verify code'));
     await tester.pumpAndSettle();
+
+    if (find.text('Set up a 4-digit MPIN').evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.text('Set up later'));
+      await tester.tap(find.text('Set up later'));
+      await tester.pumpAndSettle();
+    }
 
     expect(find.text('What service do you need today?'), findsOneWidget);
   });

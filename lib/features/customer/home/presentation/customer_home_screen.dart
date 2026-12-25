@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/urban_tanker_wordmark.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../../booking/domain/customer_order.dart';
 import '../../booking/domain/customer_service.dart';
 import '../../booking/presentation/customer_repository_provider.dart';
 
@@ -31,6 +32,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   late final Future<String> _mapStyle;
   bool _isLocating = false;
   bool _hasLocationPermission = false;
+  String _locationLabel = 'Current location';
 
   @override
   void initState() {
@@ -69,7 +71,28 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
           15,
         ),
       );
-      if (mounted) setState(() => _hasLocationPermission = true);
+      String label = _locationLabel;
+      try {
+        final placemark = await Geocoding().placemarkFromCoordinates(
+          position.latitude,
+          position.longitude,
+        );
+        if (placemark.isNotEmpty) {
+          final place = placemark.first;
+          label = [
+            place.locality,
+            place.administrativeArea,
+          ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
+        }
+      } catch (_) {
+        label = 'Current location';
+      }
+      if (mounted) {
+        setState(() {
+          _hasLocationPermission = true;
+          _locationLabel = label;
+        });
+      }
     } on PlatformException {
       _showMessage('Your current location could not be loaded.');
     } finally {
@@ -89,6 +112,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     final config = ref.watch(appConfigProvider);
     final session = ref.watch(authControllerProvider).asData?.value;
     final services = ref.watch(customerServicesProvider);
+    final orders = ref.watch(customerOrdersProvider);
     final mapHeight = MediaQuery.sizeOf(context).height * 0.57;
 
     return Scaffold(
@@ -124,11 +148,65 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
           ),
           SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const UrbanTankerWordmark(height: 27),
+                  _roundButton(
+                    icon: Icons.menu_rounded,
+                    label: 'Menu',
+                    onPressed: () => context.push<void>('/customer/account'),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Container(
+                        height: 48,
+                        padding: const EdgeInsets.symmetric(horizontal: 18),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x18000000),
+                              blurRadius: 12,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.location_on,
+                              size: 16,
+                              color: AppColors.aqua,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _locationLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(
+                                      color: AppColors.ink,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: AppColors.muted,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   _roundButton(
                     icon: Icons.notifications_none_rounded,
                     label: 'Notifications',
@@ -206,8 +284,8 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                                 context.push<void>('/customer/booking'),
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.search_rounded),
-                              hintText: 'Where should we deliver?',
-                              suffixIcon: Icon(Icons.my_location_outlined),
+                              hintText: 'Where do you need service?',
+                              suffixIcon: _NowBadge(),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -267,18 +345,48 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Plan your next delivery',
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                          orders.when(
+                            loading: () => const SizedBox.shrink(),
+                            error: (_, _) => const SizedBox.shrink(),
+                            data: (items) {
+                              final active = items.where(
+                                (order) =>
+                                    order.status != 'delivered' &&
+                                    order.status != 'cancelled',
+                              );
+                              if (active.isEmpty) {
+                                return const SizedBox.shrink();
+                              }
+                              final order = active.first;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: _ActiveBookingCard(order: order),
+                              );
+                            },
                           ),
-                          const SizedBox(height: 10),
-                          _QuickAction(
-                            icon: Icons.local_shipping_outlined,
-                            title: 'Book a tanker',
-                            subtitle: 'Choose a service and delivery time',
-                            onTap: () =>
-                                context.push<void>('/customer/booking'),
+                          _YearlyPlanBanner(
+                            onTap: () => context.push<void>('/customer/plans'),
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'How it works',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: AppColors.ink,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          const _HowItWorksRow(
+                            number: '1',
+                            text: 'Choose a service',
+                            boldText: ' and share your site',
+                          ),
+                          const Divider(height: 24),
+                          const _HowItWorksRow(
+                            number: '2',
+                            text: 'Get a verified partner',
+                            boldText: ' assigned',
                           ),
                         ],
                       ),
@@ -346,6 +454,223 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     if (hour < 12) return 'morning';
     if (hour < 17) return 'afternoon';
     return 'evening';
+  }
+}
+
+class _NowBadge extends StatelessWidget {
+  const _NowBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.line),
+        ),
+        alignment: Alignment.center,
+        child: const Text(
+          'Now',
+          style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveBookingCard extends StatelessWidget {
+  const _ActiveBookingCard({required this.order});
+
+  final CustomerOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.lineStrong),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 76,
+            height: 76,
+            decoration: BoxDecoration(
+              color: AppColors.teal50,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            alignment: Alignment.center,
+            child: const Icon(
+              Icons.local_shipping_rounded,
+              color: AppColors.aqua,
+              size: 34,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.service,
+                  style: const TextStyle(
+                    color: AppColors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _activeStatusLabel(order.status),
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+          FilledButton(
+            onPressed: () => contextPushTracking(context, order),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              minimumSize: const Size(96, 56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+            ),
+            child: const Text('Track'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+void contextPushTracking(BuildContext context, CustomerOrder order) {
+  context.push<void>(
+    '/customer/tracking?id=${Uri.encodeComponent(order.id)}&reference=${Uri.encodeComponent(order.reference)}',
+  );
+}
+
+String _activeStatusLabel(String status) {
+  return switch (status) {
+    'pending_vendor' => 'Finding a vendor',
+    'vendor_assigned' => 'Vendor assigned',
+    'accepted' => 'Order accepted',
+    'en_route' => 'On the way',
+    'arrived' => 'Tanker has arrived',
+    _ => 'In progress',
+  };
+}
+
+class _YearlyPlanBanner extends StatelessWidget {
+  const _YearlyPlanBanner({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Yearly plans',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'One plan. A whole year covered.',
+                    style: TextStyle(color: AppColors.white),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 48,
+              height: 48,
+              decoration: const BoxDecoration(
+                color: AppColors.white,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.arrow_forward_rounded,
+                color: AppColors.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HowItWorksRow extends StatelessWidget {
+  const _HowItWorksRow({
+    required this.number,
+    required this.text,
+    required this.boldText,
+  });
+
+  final String number;
+  final String text;
+  final String boldText;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.teal50,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            number,
+            style: const TextStyle(
+              color: AppColors.ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: RichText(
+            text: TextSpan(
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: AppColors.ink),
+              children: [
+                TextSpan(
+                  text: text,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: boldText),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -440,39 +765,6 @@ class _ServiceCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.teal50,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: ListTile(
-        onTap: onTap,
-        leading: const CircleAvatar(
-          backgroundColor: AppColors.white,
-          child: Icon(Icons.water_drop_outlined, color: AppColors.aqua),
-        ),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
       ),
     );
   }
