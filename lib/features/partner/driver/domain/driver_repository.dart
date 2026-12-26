@@ -5,7 +5,21 @@ abstract interface class DriverRepository {
 
   Future<void> setAvailability(bool isOnline);
 
-  Future<void> acceptOrder(String orderId);
+  Future<void> acceptOrder({
+    required String orderId,
+    required String offerId,
+  });
+
+  Future<void> rejectOrder({
+    required String orderId,
+    required String reason,
+  });
+
+  Future<void> reportIssue({
+    required String orderId,
+    required String category,
+    required String details,
+  });
 
   Future<void> updateOrderStatus({
     required String orderId,
@@ -18,6 +32,7 @@ abstract interface class DriverRepository {
     required double latitude,
     required double longitude,
     double? accuracy,
+    String? bookingId,
   });
 }
 

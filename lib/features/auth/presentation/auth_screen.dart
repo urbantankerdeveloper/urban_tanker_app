@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/mobile_number_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/urban_tanker_brand_mark.dart';
@@ -13,9 +14,14 @@ import '../domain/entities/auth_session.dart';
 import 'auth_controller.dart';
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({required this.isPartner, super.key});
+  const AuthScreen({
+    required this.isPartner,
+    this.initialPartnerRole = UserRole.vendor,
+    super.key,
+  });
 
   final bool isPartner;
+  final UserRole initialPartnerRole;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -24,7 +30,7 @@ class AuthScreen extends ConsumerStatefulWidget {
 class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
-  UserRole _partnerRole = UserRole.vendor;
+  late UserRole _partnerRole;
   bool _isRequestingCode = false;
   String? _requestError;
   bool _isValidPhone = false;
@@ -34,6 +40,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    _partnerRole = widget.initialPartnerRole;
     _phoneController.addListener(_updatePhoneValidity);
   }
 
@@ -88,10 +95,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   Widget build(BuildContext context) {
     final fontFamily = widget.isPartner ? 'Inter' : 'Manrope';
     final theme = Theme.of(context);
+    final scopedTheme = theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: fontFamily),
+    );
     return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: fontFamily),
-      ),
+      data: widget.isPartner && _partnerRole == UserRole.deliveryPartner
+          ? PartnerTheme.apply(
+              scopedTheme,
+            ).copyWith(scaffoldBackgroundColor: PartnerThemeTokens.light.white)
+          : scopedTheme,
       child: Builder(
         builder: (themeContext) => Scaffold(
           body: SafeArea(
@@ -103,7 +115,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
                     child: widget.isPartner
-                        ? _buildPartnerForm(themeContext)
+                        ? _partnerRole == UserRole.deliveryPartner
+                              ? _buildDriverForm(themeContext)
+                              : _buildPartnerForm(themeContext)
                         : _buildCustomerForm(themeContext),
                   ),
                 ],
@@ -134,7 +148,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             Text(
               'PARTNER SIGN IN',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: AppColors.muted,
+                color:
+                    Theme.of(context).extension<PartnerThemeTokens>()?.muted ??
+                    AppColors.muted,
                 letterSpacing: 1.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -142,14 +158,23 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             const SizedBox(height: 8),
             Text(
               'Start earning with Urban Tanker',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color:
+                    Theme.of(context)
+                        .extension<PartnerThemeTokens>()
+                        ?.darkerSurface ??
+                    AppColors.ink,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Manage your fleet, bookings and payouts in one place.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.muted),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color:
+                    Theme.of(context).extension<PartnerThemeTokens>()?.muted ??
+                    AppColors.muted,
+              ),
             ),
           ],
         ),
@@ -232,13 +257,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Widget _partnerBadge() {
+    final tokens = Theme.of(context).extension<PartnerThemeTokens>();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: const BoxDecoration(color: AppColors.teal50),
-      child: const Text(
+      decoration: BoxDecoration(
+        color: tokens?.pageBackground ?? AppColors.teal50,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
         'PARTNER',
         style: TextStyle(
-          color: AppColors.teal700,
+          color: tokens?.primary ?? AppColors.teal700,
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,
@@ -390,6 +419,131 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     );
   }
 
+  Widget _buildDriverForm(BuildContext context) {
+    final tokens = Theme.of(context).extension<PartnerThemeTokens>()!;
+    final sessionState = ref.watch(authControllerProvider);
+    return Form(
+      key: _formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'I am a',
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: tokens.darkerSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<UserRole>(
+            segments: const [
+              ButtonSegment(
+                value: UserRole.vendor,
+                label: Text('Vendor'),
+                icon: Icon(Icons.local_shipping_outlined),
+              ),
+              ButtonSegment(
+                value: UserRole.deliveryPartner,
+                label: Text('Delivery partner'),
+                icon: Icon(Icons.badge_outlined),
+              ),
+            ],
+            selected: {_partnerRole},
+            onSelectionChanged: (roles) {
+              setState(() => _partnerRole = roles.first);
+            },
+          ),
+          const SizedBox(height: 24),
+          MobileNumberField(
+            controller: _phoneController,
+            label: 'Registered mobile number',
+          ),
+          if (_requestError != null || sessionState.error != null) ...[
+            const SizedBox(height: 8),
+            _errorText(_requestError ?? _authError(sessionState.error)),
+          ],
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: 'Get OTP  →',
+            isBusy: _isRequestingCode,
+            backgroundColor: tokens.primary,
+            onPressed: _isValidPhone ? _requestOtp : null,
+          ),
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton(
+              onPressed: () => context.push<void>(
+                '/auth/password?role=${UserRole.deliveryPartner.routeSegment}',
+              ),
+              style: TextButton.styleFrom(foregroundColor: tokens.primary),
+              child: const Text('Sign in with email or username'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Column(
+              children: [
+                Text('New partner?', style: TextStyle(color: tokens.muted)),
+                TextButton(
+                  onPressed: () =>
+                      context.push<void>('/partner/register-driver'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: tokens.primary,
+                    textStyle: const TextStyle(
+                      decoration: TextDecoration.underline,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('Register your fleet or vehicle'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          _driverBenefits(context, tokens),
+          const SizedBox(height: 16),
+          _terms(context, partner: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _driverBenefits(BuildContext context, PartnerThemeTokens tokens) {
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.white,
+        border: Border.all(color: tokens.borderStrong),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          _DriverBenefitRow(
+            icon: Icons.verified_user_outlined,
+            title: 'Verified onboarding',
+            subtitle:
+                'KYC and vehicle documents are checked before your first trip.',
+            tokens: tokens,
+          ),
+          Divider(height: 1, color: tokens.border),
+          _DriverBenefitRow(
+            icon: Icons.account_balance_wallet_outlined,
+            title: 'Daily payouts',
+            subtitle: 'Earnings are settled to your bank account every day.',
+            tokens: tokens,
+          ),
+          Divider(height: 1, color: tokens.border),
+          _DriverBenefitRow(
+            icon: Icons.headset_mic_outlined,
+            title: '24×7 partner support',
+            subtitle: 'Call 1800 123 4567 for help on any trip.',
+            tokens: tokens,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _featureStrip(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
@@ -470,28 +624,31 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   }
 
   Widget _terms(BuildContext context, {bool partner = false}) {
+    final tokens = partner
+        ? Theme.of(context).extension<PartnerThemeTokens>()
+        : null;
     return Text.rich(
       TextSpan(
         style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: AppColors.muted),
+            ?.copyWith(color: tokens?.muted ?? AppColors.muted),
         children: [
           TextSpan(
             text: partner
                 ? 'By continuing, you agree to the '
                 : 'By continuing, you agree to our ',
           ),
-          const TextSpan(
+          TextSpan(
             text: 'Terms',
             style: TextStyle(
-              color: AppColors.ink,
+              color: tokens?.primary ?? AppColors.ink,
               decoration: TextDecoration.underline,
             ),
           ),
           const TextSpan(text: ' and '),
-          const TextSpan(
+          TextSpan(
             text: 'Privacy Policy',
             style: TextStyle(
-              color: AppColors.ink,
+              color: tokens?.primary ?? AppColors.ink,
               decoration: TextDecoration.underline,
             ),
           ),
@@ -550,6 +707,61 @@ class _PartnerBenefit extends StatelessWidget {
                   subtitle,
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DriverBenefitRow extends StatelessWidget {
+  const _DriverBenefitRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.tokens,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final PartnerThemeTokens tokens;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: tokens.pageBackground,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: tokens.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: tokens.darkerSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(color: tokens.muted, height: 1.45),
                 ),
               ],
             ),

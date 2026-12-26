@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/partner_theme_tokens.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/mobile_number_field.dart';
 import '../../../../core/widgets/primary_button.dart';
@@ -131,83 +132,92 @@ class _DriverRegistrationScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Back',
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.arrow_back),
+    const tokens = PartnerThemeTokens.light;
+    return Theme(
+      data: PartnerTheme.apply(
+        Theme.of(context).copyWith(
+          textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Inter'),
         ),
       ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-              children: [
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: UrbanTankerWordmark(height: 28),
-                ),
-                const SizedBox(height: 26),
-                Text(
-                  _complete
-                      ? 'Application received'
-                      : 'Join as a delivery partner',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: AppColors.ink,
-                    fontWeight: FontWeight.w700,
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: () => context.pop(),
+            icon: const Icon(Icons.arrow_back),
+          ),
+        ),
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                children: [
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: UrbanTankerWordmark(height: 28),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _complete
-                      ? 'Your account will be available after Urban Tanker reviews your details.'
-                      : 'Verify your mobile number and share the details needed for partner approval.',
-                  style: const TextStyle(color: AppColors.muted),
-                ),
-                if (_complete) ...[
                   const SizedBox(height: 26),
-                  const _SuccessMessage(),
-                  const SizedBox(height: 18),
-                  OutlinedButton(
-                    onPressed: () => context.go('/auth/partner'),
-                    child: const Text('Back to partner sign in'),
-                  ),
-                ] else ...[
-                  const SizedBox(height: 22),
-                  if (_challengeId == null) _detailsForm() else _otpForm(),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: const TextStyle(color: AppColors.coralStrong),
+                  Text(
+                    _complete
+                        ? 'Application received'
+                        : 'Join as a delivery partner',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      color: tokens.darkerSurface,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _complete
+                        ? 'Your account will be available after Urban Tanker reviews your details.'
+                        : 'Verify your mobile number and share the details needed for partner approval.',
+                    style: TextStyle(color: tokens.muted),
+                  ),
+                  if (_complete) ...[
+                    const SizedBox(height: 26),
+                    const _SuccessMessage(),
+                    const SizedBox(height: 18),
+                    OutlinedButton(
+                      onPressed: () =>
+                          context.go('/auth/partner?role=delivery-partner'),
+                      child: const Text('Back to partner sign in'),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 22),
+                    if (_challengeId == null) _detailsForm() else _otpForm(),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!, style: TextStyle(color: tokens.danger)),
+                    ],
+                    const SizedBox(height: 18),
+                    PrimaryButton(
+                      label: _challengeId == null
+                          ? 'Send verification code'
+                          : 'Verify and submit',
+                      isBusy: _sendingCode || _submitting,
+                      backgroundColor: tokens.primary,
+                      onPressed: _challengeId == null
+                          ? _requestCode
+                          : _verifyAndRegister,
+                    ),
+                    if (_challengeId != null)
+                      TextButton(
+                        onPressed: _sendingCode || _submitting
+                            ? null
+                            : () => setState(() {
+                                _challengeId = null;
+                                _otp.clear();
+                                _error = null;
+                              }),
+                        child: const Text(
+                          'Change details or request a new code',
+                        ),
+                      ),
                   ],
-                  const SizedBox(height: 18),
-                  PrimaryButton(
-                    label: _challengeId == null
-                        ? 'Send verification code'
-                        : 'Verify and submit',
-                    isBusy: _sendingCode || _submitting,
-                    onPressed: _challengeId == null
-                        ? _requestCode
-                        : _verifyAndRegister,
-                  ),
-                  if (_challengeId != null)
-                    TextButton(
-                      onPressed: _sendingCode || _submitting
-                          ? null
-                          : () => setState(() {
-                              _challengeId = null;
-                              _otp.clear();
-                              _error = null;
-                            }),
-                      child: const Text('Change details or request a new code'),
-                    ),
                 ],
-              ],
+              ),
             ),
           ),
         ),

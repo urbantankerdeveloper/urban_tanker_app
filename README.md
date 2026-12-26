@@ -23,17 +23,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1
 ```
 
 The API base URL serves authentication, bookings, plans, payments, tracking,
-vendor operations, and independent-driver workflows. `SOCKET_BASE_URL` is
-reserved for realtime integration.
+vendor operations, and vendor-linked delivery-partner workflows.
+`SOCKET_BASE_URL` is used for authenticated driver offer and assignment updates.
 
-Independent-driver registration and operations require the additive backend
-migrations `20261210_add_driver_role.sql` and
-`20261211_add_independent_driver_workflows.sql` to be applied first. New driver
-accounts remain unavailable until reviewed by an administrator. The backend
-exposes registration, dashboard, availability, offer acceptance, trip status,
-location, delivery verification, and administrator review endpoints. Location
-updates currently run only while the app is foregrounded; persistent background
-tracking and push-based driver offers are not implemented.
+Driver registration and operations require backend migrations
+`004_delivery_partner_api.sql` and `005_driver_order_issues.sql` to be applied
+first. Registration links a verified phone to an existing, approved vendor
+driver record. The API provides expiring offers, reasoned rejection, assigned
+trip lifecycle, 4-digit delivery verification, live location, and issue
+reporting. Android uses a location foreground service during active trips;
+iOS requires Always location permission for background updates. Notification
+taps open driver offers or assigned orders when their payload includes a
+booking ID; customer notifications continue to open tracking.
 
 Android reads the native Google Maps key from the `GOOGLE_MAPS_API_KEY`
 environment variable at Gradle build time. For iOS, set the `GOOGLE_MAPS_API_KEY`
@@ -52,8 +53,9 @@ ONESIGNAL_APP_ID=your-onesignal-app-id
 The app requests notification permission after sign-in, registers the
 OneSignal subscription with the authenticated `POST /api/devices/register`
 endpoint, refreshes changed subscriptions, and deactivates the device on
-sign-out. Notification taps open the related customer booking when a
-`bookingId` is included, otherwise they open the signed-in role's home screen.
+sign-out. Notification taps open the related customer booking or delivery
+partner order when a `bookingId` is included, otherwise they open the signed-in
+role's home screen.
 
 Configure Android FCM credentials and iOS APNs credentials in the OneSignal
 dashboard, and enable the Push Notifications capability for the iOS app in

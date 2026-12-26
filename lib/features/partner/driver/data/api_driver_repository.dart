@@ -32,10 +32,45 @@ class ApiDriverRepository implements DriverRepository {
   }
 
   @override
-  Future<void> acceptOrder(String orderId) async {
+  Future<void> acceptOrder({
+    required String orderId,
+    required String offerId,
+  }) async {
     try {
       await _dio.post<Object?>(
         '/driver/orders/${Uri.encodeComponent(orderId)}/accept',
+        data: {'offerId': offerId},
+      );
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> rejectOrder({
+    required String orderId,
+    required String reason,
+  }) async {
+    try {
+      await _dio.post<Object?>(
+        '/driver/orders/${Uri.encodeComponent(orderId)}/reject',
+        data: {'reason': reason},
+      );
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> reportIssue({
+    required String orderId,
+    required String category,
+    required String details,
+  }) async {
+    try {
+      await _dio.post<Object?>(
+        '/driver/orders/${Uri.encodeComponent(orderId)}/issues',
+        data: {'category': category, 'details': details},
       );
     } on DioException catch (error) {
       throw _failure(error);
@@ -77,8 +112,12 @@ class ApiDriverRepository implements DriverRepository {
     required double latitude,
     required double longitude,
     double? accuracy,
+    String? bookingId,
   }) async {
     final data = <String, Object>{'latitude': latitude, 'longitude': longitude};
+    if (bookingId != null) {
+      data['bookingId'] = bookingId;
+    }
     if (accuracy != null) {
       data['accuracy'] = accuracy;
     }

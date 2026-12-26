@@ -17,5 +17,14 @@ String notificationDestinationFor(
       },
     ).toString();
   }
+  if (session.role == UserRole.deliveryPartner &&
+      bookingId is String &&
+      bookingId.isNotEmpty) {
+    return switch (data['eventType']) {
+      'driver_order_offer' => '/driver/request/$bookingId',
+      'driver_order_assigned' => '/driver/assigned/$bookingId',
+      _ => '/driver/assigned/$bookingId',
+    };
+  }
   return '/home/${session.role.routeSegment}';
 }

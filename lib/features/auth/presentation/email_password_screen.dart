@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/urban_tanker_wordmark.dart';
@@ -45,7 +46,9 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
         );
     if (!mounted) return;
     if (ref.read(authControllerProvider).hasError == false) {
-      await context.push<void>('/customer/mpin?mode=setup');
+      await context.push<void>(
+        '/auth/mpin?mode=setup&role=${widget.role.routeSegment}',
+      );
     }
   }
 
@@ -55,11 +58,14 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
     final error = authState.error;
     final fontFamily = widget.role == UserRole.customer ? 'Manrope' : 'Inter';
     final theme = Theme.of(context);
+    final scopedTheme = theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: fontFamily),
+    );
 
     return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: fontFamily),
-      ),
+      data: widget.role == UserRole.deliveryPartner
+          ? PartnerTheme.apply(scopedTheme)
+          : scopedTheme,
       child: Builder(
         builder: (themeContext) => Scaffold(
           appBar: AppBar(
@@ -91,7 +97,13 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                     Text(
                       widget.role.label,
                       style: Theme.of(themeContext).textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.muted),
+                          ?.copyWith(
+                            color:
+                                Theme.of(themeContext)
+                                    .extension<PartnerThemeTokens>()
+                                    ?.muted ??
+                                AppColors.muted,
+                          ),
                     ),
                     const SizedBox(height: 24),
                     AppTextField(
@@ -127,6 +139,9 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                     PrimaryButton(
                       label: 'Continue',
                       isBusy: authState.isLoading,
+                      backgroundColor: Theme.of(themeContext)
+                          .extension<PartnerThemeTokens>()
+                          ?.primary,
                       onPressed: _signIn,
                     ),
                     const SizedBox(height: 12),
@@ -134,7 +149,7 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                       onPressed: () => context.go(
                         widget.role == UserRole.customer
                             ? '/auth/customer'
-                            : '/auth/partner',
+                            : '/auth/partner?role=${widget.role.routeSegment}',
                       ),
                       child: const Text('Use mobile OTP instead'),
                     ),

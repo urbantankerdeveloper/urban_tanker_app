@@ -6,14 +6,17 @@ import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../domain/entities/auth_session.dart';
 
 enum MpinMode { setup, unlock }
 
 class MpinScreen extends ConsumerStatefulWidget {
-  const MpinScreen({required this.mode, super.key});
+  const MpinScreen({required this.mode, required this.role, super.key});
 
   final MpinMode mode;
+  final UserRole role;
 
   @override
   ConsumerState<MpinScreen> createState() => _MpinScreenState();
@@ -21,12 +24,18 @@ class MpinScreen extends ConsumerStatefulWidget {
 
 class _MpinScreenState extends ConsumerState<MpinScreen> {
   static const _storage = FlutterSecureStorage();
-  static const _mpinKey = 'urban_tanker_customer_mpin';
-
   final _controller = TextEditingController();
   final _confirmController = TextEditingController();
   final _localAuth = LocalAuthentication();
   String? _error;
+
+  String get _mpinKey => 'urban_tanker_${widget.role.routeSegment}_mpin';
+
+  String get _homeRoute => '/home/${widget.role.routeSegment}';
+
+  String get _otpRoute => widget.role == UserRole.customer
+      ? '/auth/customer'
+      : '/auth/partner?role=${widget.role.routeSegment}';
 
   @override
   void dispose() {
@@ -56,14 +65,24 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
         return;
       }
       if (!mounted) return;
-      context.go('/home/customer');
+      context.go(_homeRoute);
       return;
     }
 
-    final saved = await _storage.read(key: _mpinKey);
+    String? saved;
+    try {
+      saved = await _storage.read(key: _mpinKey);
+    } on PlatformException {
+      if (mounted) {
+        setState(
+          () => _error = 'Secure MPIN storage is unavailable on this device.',
+        );
+      }
+      return;
+    }
     if (saved == mpin) {
       if (!mounted) return;
-      context.go('/home/customer');
+      context.go(_homeRoute);
     } else {
       setState(() => _error = 'Incorrect MPIN.');
     }
@@ -79,7 +98,7 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
         ),
       );
       if (didAuthenticate && mounted) {
-        context.go('/home/customer');
+        context.go(_homeRoute);
       }
     } on PlatformException catch (_) {
       if (mounted) {
@@ -93,55 +112,52 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
   @override
   Widget build(BuildContext context) {
     final isSetup = widget.mode == MpinMode.setup;
-    return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          onPressed: isSetup
-              ? () => context.go('/home/customer')
-              : () => context.go('/auth/customer'),
-          icon: const Icon(Icons.arrow_back),
+    final partnerTokens = widget.role == UserRole.deliveryPartner
+        ? PartnerThemeTokens.light
+        : null;
+    final theme = Theme.of(context);
+    return Theme(
+      data: partnerTokens == null
+          ? theme
+          : PartnerTheme.apply(
+              theme.copyWith(
+                textTheme: theme.textTheme.apply(fontFamily: 'Inter'),
+              ),
+            ),
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            onPressed: isSetup
+                ? () => context.go(_homeRoute)
+                : () => context.go(_otpRoute),
+            icon: const Icon(Icons.arrow_back),
+          ),
         ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                isSetup ? 'Set up a 4-digit MPIN' : 'Unlock Urban Tanker',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  color: AppColors.ink,
-                  fontWeight: FontWeight.w800,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isSetup ? 'Set up a 4-digit MPIN' : 'Unlock Urban Tanker',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: partnerTokens?.darkerSurface ?? AppColors.ink,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                isSetup
-                    ? 'Use this MPIN for quick and secure access.'
-                    : 'Enter your MPIN or use biometric unlock.',
-                style: const TextStyle(color: AppColors.muted),
-              ),
-              const SizedBox(height: 24),
-              TextField(
-                controller: _controller,
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
-                ],
-                decoration: InputDecoration(
-                  labelText: isSetup ? 'Create MPIN' : 'MPIN',
-                  counterText: '',
+                const SizedBox(height: 8),
+                Text(
+                  isSetup
+                      ? 'Use this MPIN for quick and secure access.'
+                      : 'Enter your MPIN or use biometric unlock.',
+                  style: TextStyle(
+                    color: partnerTokens?.muted ?? AppColors.muted,
+                  ),
                 ),
-                onChanged: (_) => setState(() {}),
-              ),
-              if (isSetup) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 TextField(
-                  controller: _confirmController,
+                  controller: _controller,
                   keyboardType: TextInputType.number,
                   obscureText: true,
                   maxLength: 4,
@@ -149,53 +165,75 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
                     FilteringTextInputFormatter.digitsOnly,
                     LengthLimitingTextInputFormatter(4),
                   ],
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm MPIN',
+                  decoration: InputDecoration(
+                    labelText: isSetup ? 'Create MPIN' : 'MPIN',
                     counterText: '',
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: const TextStyle(color: AppColors.coralStrong),
-                ),
-              ],
-              const SizedBox(height: 20),
-              PrimaryButton(
-                label: isSetup ? 'Save MPIN' : 'Unlock',
-                onPressed: _saveOrUnlock,
-              ),
-              if (!isSetup) ...[
-                const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: _authenticateBiometric,
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Unlock with fingerprint'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.ink,
-                    minimumSize: const Size.fromHeight(48),
-                    side: const BorderSide(color: AppColors.lineStrong),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+                if (isSetup) ...[
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _confirmController,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    maxLength: 4,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(4),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Confirm MPIN',
+                      counterText: '',
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: partnerTokens?.danger ?? AppColors.coralStrong,
                     ),
                   ),
+                ],
+                const SizedBox(height: 20),
+                PrimaryButton(
+                  label: isSetup ? 'Save MPIN' : 'Unlock',
+                  backgroundColor: partnerTokens?.primary,
+                  onPressed: _saveOrUnlock,
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => context.go('/auth/customer'),
-                  child: const Text('Use OTP instead'),
-                ),
-              ] else ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => context.go('/home/customer'),
-                  child: const Text('Set up later'),
-                ),
+                if (!isSetup) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: _authenticateBiometric,
+                    icon: const Icon(Icons.fingerprint),
+                    label: const Text('Unlock with fingerprint'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor:
+                          partnerTokens?.darkerSurface ?? AppColors.ink,
+                      minimumSize: const Size.fromHeight(48),
+                      side: const BorderSide(color: AppColors.lineStrong),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => context.go(_otpRoute),
+                    child: const Text('Use OTP instead'),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => context.go(_homeRoute),
+                    child: const Text('Set up later'),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

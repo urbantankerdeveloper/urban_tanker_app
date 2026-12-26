@@ -32,5 +32,37 @@ void main() {
         '/home/delivery-partner',
       );
     });
+
+    test('opens a new driver offer from its push notification', () {
+      const session = AuthSession(
+        role: UserRole.deliveryPartner,
+        method: AuthMethod.mobileOtp,
+        userId: 'driver-1',
+      );
+
+      expect(
+        notificationDestinationFor(session, {
+          'eventType': 'driver_order_offer',
+          'bookingId': 'booking-1',
+        }),
+        '/driver/request/booking-1',
+      );
+    });
+
+    test('opens the assigned-order view for driver assignment notifications', () {
+      const session = AuthSession(
+        role: UserRole.deliveryPartner,
+        method: AuthMethod.mobileOtp,
+        userId: 'driver-1',
+      );
+
+      expect(
+        notificationDestinationFor(session, {
+          'eventType': 'driver_order_assigned',
+          'bookingId': 'booking-1',
+        }),
+        '/driver/assigned/booking-1',
+      );
+    });
   });
 }

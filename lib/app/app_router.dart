@@ -12,6 +12,7 @@ import '../features/customer/account/presentation/customer_account_screen.dart';
 import '../features/customer/bookings/presentation/customer_bookings_screen.dart';
 import '../features/customer/plans/presentation/customer_plans_screen.dart';
 import '../features/partner/driver/presentation/driver_dashboard_screen.dart';
+import '../features/partner/driver/presentation/driver_order_screens.dart';
 import '../features/partner/onboarding/presentation/driver_registration_screen.dart';
 import '../features/auth/domain/entities/auth_challenge.dart';
 import '../features/auth/domain/entities/auth_session.dart';
@@ -35,12 +36,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return location.startsWith('/auth') ? null : '/auth/customer';
       }
 
-      if (location.startsWith('/auth') || location == '/') {
+      if ((location.startsWith('/auth') && location != '/auth/mpin') ||
+          location == '/') {
         return '/home/${session.role.routeSegment}';
       }
 
       if (location.startsWith('/customer/') &&
           session.role != UserRole.customer) {
+        return '/home/${session.role.routeSegment}';
+      }
+
+      if (location.startsWith('/driver/') &&
+          session.role != UserRole.deliveryPartner) {
         return '/home/${session.role.routeSegment}';
       }
 
@@ -63,7 +70,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/auth/partner',
-        builder: (context, state) => const AuthScreen(isPartner: true),
+        builder: (context, state) => AuthScreen(
+          isPartner: true,
+          initialPartnerRole:
+              userRoleFromRouteSegment(state.uri.queryParameters['role']) ??
+              UserRole.vendor,
+        ),
       ),
       GoRoute(
         path: '/auth/password',
@@ -84,11 +96,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: '/customer/mpin',
+        path: '/auth/mpin',
         builder: (context, state) => MpinScreen(
           mode: state.uri.queryParameters['mode'] == 'unlock'
               ? MpinMode.unlock
               : MpinMode.setup,
+          role:
+              userRoleFromRouteSegment(state.uri.queryParameters['role']) ??
+              UserRole.customer,
         ),
       ),
       GoRoute(
@@ -106,6 +121,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             UserRole.deliveryPartner => const DriverDashboardScreen(),
           };
         },
+      ),
+      GoRoute(
+        path: '/driver/request/:id',
+        builder: (context, state) => DriverRequestScreen(
+          orderId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/driver/assigned/:id',
+        builder: (context, state) => DriverAssignedOrderScreen(
+          orderId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/driver/access-issue/:id',
+        builder: (context, state) => DriverAccessIssueScreen(
+          orderId: state.pathParameters['id']!,
+        ),
+      ),
+      GoRoute(
+        path: '/driver/trip/:id',
+        builder: (context, state) => DriverTripControlsScreen(
+          orderId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/customer/bookings',

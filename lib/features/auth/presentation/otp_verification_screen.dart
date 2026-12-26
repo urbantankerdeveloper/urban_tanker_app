@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../domain/auth_repository.dart';
@@ -96,7 +97,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
     }
     final error = ref.read(authControllerProvider).error;
     if (error == null) {
-      await context.push<void>('/customer/mpin?mode=setup');
+      await context.push<void>(
+        '/auth/mpin?mode=setup&role=${widget.challenge.role.routeSegment}',
+      );
     }
     setState(() {
       _error = error == null
@@ -119,11 +122,14 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         ? 'Manrope'
         : 'Inter';
     final theme = Theme.of(context);
+    final scopedTheme = theme.copyWith(
+      textTheme: theme.textTheme.apply(fontFamily: fontFamily),
+    );
 
     return Theme(
-      data: theme.copyWith(
-        textTheme: theme.textTheme.apply(fontFamily: fontFamily),
-      ),
+      data: widget.challenge.role == UserRole.deliveryPartner
+          ? PartnerTheme.apply(scopedTheme)
+          : scopedTheme,
       child: Builder(
         builder: (themeContext) => Scaffold(
           appBar: AppBar(
@@ -148,7 +154,13 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   Text(
                     'Enter the 6-digit code sent to +91 $maskedNumber.',
                     style: Theme.of(themeContext).textTheme.bodyMedium
-                        ?.copyWith(color: AppColors.muted),
+                        ?.copyWith(
+                          color:
+                              Theme.of(themeContext)
+                                  .extension<PartnerThemeTokens>()
+                                  ?.muted ??
+                              AppColors.muted,
+                        ),
                   ),
                   if (widget.challenge.role == UserRole.customer) ...[
                     const SizedBox(height: 20),
@@ -180,6 +192,9 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                   PrimaryButton(
                     label: 'Verify code',
                     isBusy: authState.isLoading,
+                    backgroundColor: Theme.of(themeContext)
+                        .extension<PartnerThemeTokens>()
+                        ?.primary,
                     onPressed: RegExp(r'^\d{6}$').hasMatch(_codeController.text)
                         ? _verify
                         : null,

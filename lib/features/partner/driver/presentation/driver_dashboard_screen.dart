@@ -4,13 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 
+import '../../../../core/theme/partner_theme_tokens.dart';
 import '../../../../core/config/app_config.dart';
-import '../../../../core/theme/app_colors.dart';
+import '../../../../core/storage/session_token_store.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../data/driver_location_tracker.dart';
 import '../domain/driver_dashboard.dart';
 import '../domain/driver_repository.dart';
 import 'driver_repository_provider.dart';
@@ -24,25 +26,54 @@ class DriverDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
+  static const _tokens = PartnerThemeTokens.light;
   String? _error;
+  String? _locationError;
   bool _saving = false;
-  Timer? _locationTimer;
-  late final Future<String> _mapStyle;
+  DriverLocationTracker? _locationTracker;
+  io.Socket? _socket;
 
   @override
   void initState() {
     super.initState();
-    _mapStyle = rootBundle.loadString('assets/map_style.json');
-    _locationTimer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => _sendLocationIfOnTrip(),
-    );
+    unawaited(_connectDriverEvents());
   }
 
   @override
   void dispose() {
-    _locationTimer?.cancel();
+    _locationTracker?.removeSource(this);
+    _socket?.disconnect();
+    _socket?.dispose();
     super.dispose();
+  }
+
+  Future<void> _connectDriverEvents() async {
+    final socketUrl = ref.read(appConfigProvider).socketBaseUrl;
+    if (socketUrl.isEmpty) return;
+    final token = await ref.read(sessionTokenStoreProvider).readAccessToken();
+    if (!mounted || token == null || token.isEmpty) return;
+
+    final socket = io.io(
+      socketUrl,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .setAuth({'token': token})
+          .disableAutoConnect()
+          .build(),
+    );
+    _socket = socket;
+    socket
+      ..onConnect((_) => ref.invalidate(driverDashboardProvider))
+      ..on('driver.order.new', (_) => ref.invalidate(driverDashboardProvider))
+      ..on('driver.order.taken', (_) => ref.invalidate(driverDashboardProvider))
+      ..on(
+        'driver.order.assigned',
+        (_) => ref.invalidate(driverDashboardProvider),
+      )
+      ..onConnectError((_) {
+        debugPrint('Driver realtime connection failed.');
+      })
+      ..connect();
   }
 
   void _message(String message) {
@@ -71,6 +102,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
     return Geolocator.getCurrentPosition();
   }
 
+  Future<void> _openLocationSettings() async {
+    try {
+      final opened = await Geolocator.openAppSettings();
+      if (!opened && mounted) {
+        _message('Location settings could not be opened.');
+      }
+    } on PlatformException {
+      if (mounted) _message('Location settings could not be opened.');
+    }
+  }
+
   Future<void> _setAvailability(bool isOnline) async {
     Position? position;
     if (isOnline) {
@@ -96,54 +138,6 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
     });
   }
 
-  Future<void> _sendLocationIfOnTrip() async {
-    final dashboard = ref.read(driverDashboardProvider).asData?.value;
-    if (dashboard == null ||
-        !dashboard.driver.isOnline ||
-        !dashboard.orders.any(
-          (order) => order.status == 'en_route' || order.status == 'arrived',
-        )) {
-      return;
-    }
-    try {
-      final position = await _currentPosition(showMessage: false);
-      if (position == null || !mounted) {
-        if (mounted) {
-          setState(
-            () =>
-                _error = 'Allow location access to keep trip location updated.',
-          );
-        }
-        return;
-      }
-      await ref
-          .read(driverRepositoryProvider)
-          .updateLocation(
-            latitude: position.latitude,
-            longitude: position.longitude,
-            accuracy: position.accuracy,
-          );
-    } on PlatformException {
-      if (mounted) {
-        setState(() => _error = 'Trip location could not be updated.');
-      }
-    } on LocationServiceDisabledException {
-      if (mounted) {
-        setState(
-          () => _error = 'Turn on location services to update trip location.',
-        );
-      }
-    } on PermissionDeniedException {
-      if (mounted) {
-        setState(
-          () => _error = 'Allow location access to update trip location.',
-        );
-      }
-    } on DriverRequestException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    }
-  }
-
   Future<bool> _runAction(Future<void> Function() action) async {
     var succeeded = false;
     setState(() {
@@ -166,79 +160,6 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
     return succeeded;
   }
 
-  Future<void> _advanceOrder(DriverOrder order) async {
-    if (order.isAvailable) {
-      await _runAction(
-        () => ref.read(driverRepositoryProvider).acceptOrder(order.id),
-      );
-      return;
-    }
-    if (order.status == 'accepted') {
-      final started = await _runAction(
-        () => ref
-            .read(driverRepositoryProvider)
-            .updateOrderStatus(orderId: order.id, status: 'en_route'),
-      );
-      if (started) await _pushCurrentLocation();
-      return;
-    }
-    if (order.status == 'en_route') {
-      await _runAction(
-        () => ref
-            .read(driverRepositoryProvider)
-            .updateOrderStatus(orderId: order.id, status: 'arrived'),
-      );
-      return;
-    }
-    if (order.status == 'arrived') {
-      final otp = await showDialog<String>(
-        context: context,
-        builder: (context) => const _DeliveryOtpDialog(),
-      );
-      if (otp == null) return;
-      await _runAction(
-        () => ref
-            .read(driverRepositoryProvider)
-            .verifyDelivery(orderId: order.id, otp: otp),
-      );
-    }
-  }
-
-  Future<void> _pushCurrentLocation() async {
-    try {
-      final position = await _currentPosition(showMessage: false);
-      if (position == null) {
-        if (mounted) {
-          setState(
-            () => _error = 'Allow location access to update trip location.',
-          );
-        }
-        return;
-      }
-      await ref
-          .read(driverRepositoryProvider)
-          .updateLocation(
-            latitude: position.latitude,
-            longitude: position.longitude,
-            accuracy: position.accuracy,
-          );
-    } on LocationServiceDisabledException {
-      if (mounted) {
-        setState(
-          () => _error = 'Turn on location services to update trip location.',
-        );
-      }
-    } on PermissionDeniedException {
-      if (mounted) {
-        setState(
-          () => _error = 'Allow location access to update trip location.',
-        );
-      }
-    } on DriverRequestException catch (error) {
-      if (mounted) setState(() => _error = error.message);
-    }
-  }
-
   Future<void> _signOut() async {
     try {
       await ref.read(authControllerProvider.notifier).signOut();
@@ -251,298 +172,787 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final dashboard = ref.watch(driverDashboardProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Delivery partner'),
-        actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: _signOut,
-            icon: const Icon(Icons.logout_rounded),
+    return Theme(
+      data: PartnerTheme.apply(Theme.of(context)),
+      child: Scaffold(
+        body: dashboard.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => _DashboardError(
+            message: error is DriverRequestException
+                ? error.message
+                : 'Your delivery dashboard could not be loaded.',
+            onRetry: () => ref.invalidate(driverDashboardProvider),
           ),
-        ],
-      ),
-      body: dashboard.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _DashboardError(
-          message: error is DriverRequestException
-              ? error.message
-              : 'Your delivery dashboard could not be loaded.',
-          onRetry: () => ref.invalidate(driverDashboardProvider),
+          data: _buildDashboard,
         ),
-        data: _buildDashboard,
+        bottomNavigationBar: _bottomNavigation(context),
+      ),
+    );
+  }
+
+  Widget _bottomNavigation(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: _tokens.darkerSurface,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          children: [
+            _navItem(Icons.home_rounded, 'Home', selected: true),
+            _navItem(
+              Icons.assignment_outlined,
+              'Orders',
+              onTap: () => context.push<void>('/placeholder/driver-orders'),
+            ),
+            _navItem(
+              Icons.currency_rupee_rounded,
+              'Earnings',
+              onTap: () => context.push<void>('/placeholder/driver-earnings'),
+            ),
+            _navItem(
+              Icons.person_outline_rounded,
+              'Profile',
+              onTap: () => context.push<void>('/placeholder/driver-profile'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _navItem(
+    IconData icon,
+    String label, {
+    bool selected = false,
+    VoidCallback? onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? _tokens.white.withValues(alpha: 0.1) : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                color: selected ? _tokens.white : _tokens.hint,
+                size: 21,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: selected ? _tokens.white : _tokens.hint,
+                  fontSize: 11,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildDashboard(DriverDashboard dashboard) {
-    final activeOrders = dashboard.orders
-        .where((order) => !order.isAvailable)
-        .toList(growable: false);
+    final tracker = ref.read(driverLocationTrackerProvider);
+    _locationTracker = tracker;
+    tracker.updateBookings(
+      this,
+      dashboard.orders
+          .where(
+            (order) => order.status == 'en_route' || order.status == 'arrived',
+          )
+          .map((order) => order.id),
+      onError: (message) {
+        if (mounted) setState(() => _locationError = message);
+      },
+    );
     final offers = dashboard.orders
         .where((order) => order.isAvailable)
         .toList(growable: false);
-    final activeOrder = activeOrders.isEmpty ? null : activeOrders.first;
+    final tripsToday = dashboard.orders
+        .where((order) {
+          final date = order.scheduledFor;
+          final now = DateTime.now();
+          return date != null &&
+              date.year == now.year &&
+              date.month == now.month &&
+              date.day == now.day &&
+              order.status == 'delivered';
+        })
+        .toList(growable: false);
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(driverDashboardProvider),
       child: ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [
           if (_error != null) ...[
             _InlineError(message: _error!),
             const SizedBox(height: 12),
           ],
+          if (_locationError != null) ...[
+            _InlineError(message: _locationError!),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _openLocationSettings,
+                  child: const Text('Location settings'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() => _locationError = null);
+                    ref.read(driverLocationTrackerProvider).retry();
+                  },
+                  child: const Text('Retry updates'),
+                ),
+              ],
+            ),
+          ],
           if (_saving) const LinearProgressIndicator(),
-          _AvailabilityCard(
+          _HomeHeader(
             name: dashboard.driver.name,
             isOnline: dashboard.driver.isOnline,
             isBusy: _saving,
-            onChanged: _setAvailability,
+            onAvailabilityChanged: _setAvailability,
+            onNotifications: () =>
+                context.push<void>('/placeholder/notifications'),
+            onSignOut: _signOut,
           ),
-          if (activeOrder != null && activeOrder.latitude != null) ...[
-            const SizedBox(height: 14),
-            _ActiveTripMap(
-              order: activeOrder,
-              style: _mapStyle,
-              apiKeyConfigured: ref
-                  .watch(appConfigProvider)
-                  .googleMapsApiKey
-                  .isNotEmpty,
-            ),
-          ],
-          if (activeOrders.isNotEmpty) ...[
-            const SizedBox(height: 22),
-            _Heading(title: 'Current delivery'),
-            ...activeOrders.map(_orderCard),
-          ],
-          const SizedBox(height: 22),
-          _Heading(title: 'New delivery requests', count: offers.length),
-          if (!dashboard.driver.isOnline)
+          const SizedBox(height: 16),
+          _EarningsSummaryCard(),
+          const SizedBox(height: 18),
+          if (dashboard.driver.isOnline && offers.isNotEmpty)
+            ...offers.map(_orderCard)
+          else if (!dashboard.driver.isOnline)
             const _InfoMessage(
               message: 'Go online to receive nearby delivery requests.',
             )
-          else if (offers.isEmpty)
+          else
             const _InfoMessage(
               message: 'No requests are available right now. Stay online for new requests.',
-            )
+            ),
+          const SizedBox(height: 16),
+          _ShortcutGrid(onTap: (route) => context.push<void>(route)),
+          const SizedBox(height: 16),
+          const SizedBox(height: 24),
+          _Heading(title: "Today's trips"),
+          if (!dashboard.driver.isOnline)
+            const SizedBox.shrink()
+          else if (tripsToday.isEmpty)
+            const _InfoMessage(message: 'No completed trips today.')
           else
-            ...offers.map(_orderCard),
+            ...tripsToday.map(_tripSummary),
+          ...dashboard.orders
+              .where(
+                (order) => !order.isAvailable && order.status != 'delivered',
+              )
+              .map(_tripSummary),
         ],
       ),
     );
   }
 
+  Widget _tripSummary(DriverOrder order) {
+    return InkWell(
+      onTap: () => context.push<void>(
+        order.status == 'en_route' || order.status == 'arrived'
+            ? '/driver/trip/${order.id}'
+            : '/driver/assigned/${order.id}',
+      ),
+      borderRadius: BorderRadius.circular(16),
+      child: _TodayTripRow(order: order),
+    );
+  }
+
   Widget _orderCard(DriverOrder order) {
-    final action = order.isAvailable
-        ? 'Accept request'
-        : switch (order.status) {
-            'accepted' => 'Start trip',
-            'en_route' => 'Mark arrived',
-            'arrived' => 'Verify delivery OTP',
-            _ => null,
-          };
-    return Card(
-      margin: const EdgeInsets.only(top: 10),
-      color: AppColors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    order.service.replaceAll('_', ' '),
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _tokens.darkSurface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: _tokens.white,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(
+                  'NEW REQUEST',
+                  style: TextStyle(
+                    color: _tokens.darkerSurface,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                _OrderStatus(
-                  status: order.status,
-                  isAvailable: order.isAvailable,
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              order.reference,
-              style: const TextStyle(
-                color: AppColors.muted,
-                fontFamily: 'IBMPlexMono',
-                fontSize: 12,
               ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  color: AppColors.aqua,
-                  size: 18,
+              Icon(Icons.circle, size: 11, color: _tokens.warningBright),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      order.service.replaceAll('_', ' '),
+                      style: TextStyle(
+                        color: _tokens.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (order.scheduledFor != null) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        DateFormat('d MMM · h:mm a')
+                            .format(order.scheduledFor!),
+                        style: TextStyle(
+                          color: _tokens.white.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(width: 6),
-                Expanded(child: Text(order.location)),
-              ],
-            ),
-            if (order.scheduledFor != null) ...[
-              const SizedBox(height: 7),
-              Text(
-                DateFormat('EEE, d MMM · h:mm a').format(order.scheduledFor!),
-                style: const TextStyle(color: AppColors.muted),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'Trip fare',
+                    style: TextStyle(
+                      color: _tokens.white.withValues(alpha: 0.8),
+                      fontSize: 12,
+                    ),
+                  ),
+                  Text(
+                    _money(order.amountPaise),
+                    style: TextStyle(
+                      color: _tokens.white,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
               ),
             ],
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    NumberFormat.currency(
-                      locale: 'en_IN',
-                      symbol: '₹',
-                      decimalDigits: 0,
-                    ).format(order.amountPaise / 100),
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.location_on_outlined, color: _tokens.white, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  order.location,
+                  style: TextStyle(color: _tokens.white, height: 1.4),
                 ),
-                if (action != null)
-                  FilledButton(
-                    onPressed: _saving ? null : () => _advanceOrder(order),
-                    child: Text(action),
-                  ),
-              ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () => context.push<void>(
+                '/driver/request/${order.id}',
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: _tokens.white,
+                foregroundColor: _tokens.darkerSurface,
+                minimumSize: const Size(150, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('View request'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
+  String _money(int paise) => NumberFormat.currency(
+    locale: 'en_IN',
+    symbol: '₹',
+    decimalDigits: 0,
+  ).format(paise / 100);
 }
 
-class _AvailabilityCard extends StatelessWidget {
-  const _AvailabilityCard({
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
     required this.name,
     required this.isOnline,
     required this.isBusy,
-    required this.onChanged,
+    required this.onAvailabilityChanged,
+    required this.onNotifications,
+    required this.onSignOut,
   });
 
   final String name;
   final bool isOnline;
   final bool isBusy;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool> onAvailabilityChanged;
+  final VoidCallback onNotifications;
+  final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      color: isOnline ? AppColors.teal50 : AppColors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: AppColors.white,
-              child: Icon(
-                isOnline ? Icons.directions_car : Icons.person_outline,
-                color: AppColors.aqua,
+    const tokens = PartnerThemeTokens.light;
+    final displayName = name.trim();
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        24,
+        MediaQuery.paddingOf(context).top + 16,
+        24,
+        56,
+      ),
+      decoration: BoxDecoration(
+        color: PartnerThemeTokens.light.darkerSurface,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: tokens.borderStrong,
+                child: Icon(
+                  Icons.person_rounded,
+                  color: tokens.primary,
+                  size: 30,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Hello, $name',
-                    style: const TextStyle(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w700,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _greeting(),
+                      style: TextStyle(
+                        color: tokens.white.withValues(alpha: .8),
+                      ),
                     ),
-                  ),
-                  Text(
-                    isOnline ? 'You are online' : 'You are offline',
-                    style: const TextStyle(color: AppColors.muted),
-                  ),
+                    Text(
+                      displayName,
+                      style: TextStyle(
+                        color: tokens.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Notifications',
+                onPressed: onNotifications,
+                style: IconButton.styleFrom(
+                  backgroundColor: tokens.white.withValues(alpha: .1),
+                  foregroundColor: tokens.white,
+                  side: BorderSide(color: tokens.white.withValues(alpha: .18)),
+                ),
+                icon: const Icon(Icons.notifications_none_rounded),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Account menu',
+                onSelected: (_) => onSignOut(),
+                icon: Icon(Icons.more_vert, color: tokens.white),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'signout', child: Text('Sign out')),
                 ],
               ),
-            ),
-            Switch(value: isOnline, onChanged: isBusy ? null : onChanged),
-          ],
+            ],
+          ),
+          const SizedBox(height: 24),
+          _OnlineStatusCard(
+            isOnline: isOnline,
+            isBusy: isBusy,
+            onChanged: onAvailabilityChanged,
+            compact: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _greeting() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+}
+
+class _OnlineStatusCard extends StatelessWidget {
+  const _OnlineStatusCard({
+    required this.isOnline,
+    required this.isBusy,
+    required this.onChanged,
+    this.compact = false,
+  });
+
+  final bool isOnline;
+  final bool isBusy;
+  final ValueChanged<bool> onChanged;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    const tokens = PartnerThemeTokens.light;
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 16 : 18,
+        vertical: compact ? 14 : 18,
+      ),
+      decoration: BoxDecoration(
+        color: compact ? tokens.white.withValues(alpha: .1) : tokens.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: compact
+              ? tokens.white.withValues(alpha: .2)
+              : tokens.borderStrong,
         ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: isOnline ? tokens.successBright : tokens.hint,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isOnline ? "You're online" : "You're offline",
+                  style: TextStyle(
+                    color: compact ? tokens.white : tokens.darkerSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  isOnline
+                      ? 'Receiving orders near your location'
+                      : 'Go online to receive nearby orders',
+                  style: TextStyle(
+                    color: compact
+                        ? tokens.white.withValues(alpha: .8)
+                        : tokens.muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: isOnline,
+            onChanged: isBusy ? null : onChanged,
+            activeTrackColor: tokens.successBright,
+          ),
+        ],
       ),
     );
   }
 }
 
-class _ActiveTripMap extends StatelessWidget {
-  const _ActiveTripMap({
-    required this.order,
-    required this.style,
-    required this.apiKeyConfigured,
-  });
-
-  final DriverOrder order;
-  final Future<String> style;
-  final bool apiKeyConfigured;
+class _EarningsSummaryCard extends StatelessWidget {
+  const _EarningsSummaryCard();
 
   @override
   Widget build(BuildContext context) {
-    if (!apiKeyConfigured) {
-      return const _InfoMessage(
-        message: 'Add a Google Maps API key to show the delivery location.',
-      );
-    }
-    return FutureBuilder<String>(
-      future: style,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData) {
-          return const SizedBox(
-            height: 190,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final destination = LatLng(order.latitude!, order.longitude!);
-        return SizedBox(
-          height: 190,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: destination,
-                zoom: 14,
-              ),
-              style: snapshot.data,
-              markers: {
-                Marker(
-                  markerId: const MarkerId('delivery-site'),
-                  position: destination,
-                  infoWindow: const InfoWindow(title: 'Delivery site'),
-                ),
-              },
-              compassEnabled: false,
-              zoomControlsEnabled: false,
-              mapToolbarEnabled: false,
-              myLocationButtonEnabled: false,
-            ),
+    const tokens = PartnerThemeTokens.light;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: tokens.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: tokens.darkerSurface.withValues(alpha: .09),
+            blurRadius: 18,
+            offset: Offset(0, 8),
           ),
-        );
-      },
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "TODAY'S EARNINGS",
+                      style: TextStyle(
+                        color: tokens.muted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '—',
+                      style: TextStyle(
+                        color: tokens.darkerSurface,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      'Earnings summary unavailable',
+                      style: TextStyle(color: tokens.muted, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    context.push<void>('/placeholder/driver-payouts'),
+                icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                label: const Text('Payouts'),
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.primary,
+                  backgroundColor: tokens.pageBackground,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: const [
+              Expanded(child: _MetricPlaceholder(label: 'Rating')),
+              Expanded(child: _MetricPlaceholder(label: 'Acceptance')),
+              Expanded(child: _MetricPlaceholder(label: 'Trips')),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
+class _MetricPlaceholder extends StatelessWidget {
+  const _MetricPlaceholder({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    const tokens = PartnerThemeTokens.light;
+    return Column(
+      children: [
+        Text(label, style: TextStyle(color: tokens.muted, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text(
+          '—',
+          style: TextStyle(
+            color: tokens.darkerSurface,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ShortcutGrid extends StatelessWidget {
+  const _ShortcutGrid({required this.onTap});
+
+  final ValueChanged<String> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const shortcuts = [
+      (Icons.assignment_outlined, 'Orders', '/placeholder/driver-orders'),
+      (
+        Icons.account_balance_wallet_outlined,
+        'Payouts',
+        '/placeholder/driver-payouts',
+      ),
+      (
+        Icons.folder_open_outlined,
+        'Documents',
+        '/placeholder/driver-documents',
+      ),
+      (Icons.headset_mic_outlined, 'Support', '/placeholder/support'),
+    ];
+    const tokens = PartnerThemeTokens.light;
+    return Row(
+      children: [
+        for (final item in shortcuts)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: InkWell(
+                onTap: () => onTap(item.$3),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: tokens.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: tokens.borderStrong),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(item.$1, color: tokens.primary),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.$2,
+                        style: TextStyle(
+                          color: tokens.darkerSurface,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _TodayTripRow extends StatelessWidget {
+  const _TodayTripRow({required this.order});
+
+  final DriverOrder order;
+
+  @override
+  Widget build(BuildContext context) {
+    const tokens = PartnerThemeTokens.light;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: tokens.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: tokens.borderStrong),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            order.status == 'delivered'
+                ? Icons.check_circle
+                : Icons.local_shipping_outlined,
+            color: order.status == 'delivered'
+                ? tokens.successBright
+                : tokens.primary,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  order.service.replaceAll('_', ' '),
+                  style: TextStyle(
+                    color: tokens.darkerSurface,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  order.location,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: tokens.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                NumberFormat.currency(
+                  locale: 'en_IN',
+                  symbol: '₹',
+                  decimalDigits: 0,
+                ).format(order.amountPaise / 100),
+                style: TextStyle(
+                  color: tokens.darkerSurface,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                _statusLabel(order.status),
+                style: TextStyle(
+                  color: order.status == 'delivered'
+                      ? tokens.success
+                      : tokens.muted,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _statusLabel(String status) {
+    return switch (status) {
+      'delivered' => 'Delivered',
+      'accepted' => 'Accepted',
+      'en_route' => 'On the way',
+      'arrived' => 'Arrived',
+      _ => status.replaceAll('_', ' '),
+    };
+  }
+}
+
 class _Heading extends StatelessWidget {
-  const _Heading({required this.title, this.count});
+  const _Heading({required this.title});
 
   final String title;
-  final int? count;
 
   @override
   Widget build(BuildContext context) {
@@ -551,49 +961,13 @@ class _Heading extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: PartnerThemeTokens.light.darkerSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
-        if (count != null)
-          Text('$count', style: const TextStyle(color: AppColors.muted)),
       ],
-    );
-  }
-}
-
-class _OrderStatus extends StatelessWidget {
-  const _OrderStatus({required this.status, required this.isAvailable});
-
-  final String status;
-  final bool isAvailable;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = isAvailable
-        ? 'New'
-        : switch (status) {
-            'accepted' => 'Accepted',
-            'en_route' => 'On the way',
-            'arrived' => 'Arrived',
-            _ => status,
-          };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.teal50,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.teal700,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
     );
   }
 }
@@ -609,10 +983,14 @@ class _InfoMessage extends StatelessWidget {
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.teal50,
+        color: PartnerThemeTokens.light.white,
+        border: Border.all(color: PartnerThemeTokens.light.borderStrong),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(message, style: const TextStyle(color: AppColors.muted)),
+      child: Text(
+        message,
+        style: TextStyle(color: PartnerThemeTokens.light.muted),
+      ),
     );
   }
 }
@@ -627,12 +1005,12 @@ class _InlineError extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.teal50,
+        color: PartnerThemeTokens.light.warningTint,
         borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         message,
-        style: const TextStyle(color: AppColors.coralStrong),
+        style: TextStyle(color: PartnerThemeTokens.light.danger),
       ),
     );
   }
@@ -655,60 +1033,13 @@ class _DashboardError extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.coralStrong),
+              style: TextStyle(color: PartnerThemeTokens.light.danger),
             ),
             const SizedBox(height: 12),
             OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _DeliveryOtpDialog extends StatefulWidget {
-  const _DeliveryOtpDialog();
-
-  @override
-  State<_DeliveryOtpDialog> createState() => _DeliveryOtpDialogState();
-}
-
-class _DeliveryOtpDialogState extends State<_DeliveryOtpDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Verify delivery'),
-      content: TextField(
-        controller: _controller,
-        keyboardType: TextInputType.number,
-        maxLength: 6,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: const InputDecoration(
-          labelText: 'Customer OTP',
-          counterText: '',
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (!RegExp(r'^\d{6}$').hasMatch(_controller.text)) return;
-            Navigator.pop(context, _controller.text);
-          },
-          child: const Text('Verify'),
-        ),
-      ],
     );
   }
 }

@@ -5,6 +5,7 @@ class DriverProfile {
     required this.isActive,
     required this.isOnline,
     required this.verification,
+    this.documents = const [],
     this.latitude,
     this.longitude,
   });
@@ -14,6 +15,7 @@ class DriverProfile {
   final bool isActive;
   final bool isOnline;
   final String verification;
+  final List<DriverDocument> documents;
   final double? latitude;
   final double? longitude;
 
@@ -23,8 +25,27 @@ class DriverProfile {
     isActive: json['isActive'] == true,
     isOnline: json['isOnline'] == true,
     verification: _string(json, 'verification'),
+    documents: _documents(json['documents']),
     latitude: _number(json['latitude']),
     longitude: _number(json['longitude']),
+  );
+}
+
+class DriverDocument {
+  const DriverDocument({
+    required this.type,
+    required this.verification,
+    this.expiresOn,
+  });
+
+  final String type;
+  final String verification;
+  final DateTime? expiresOn;
+
+  factory DriverDocument.fromJson(Map<String, Object?> json) => DriverDocument(
+    type: _string(json, 'type'),
+    verification: _string(json, 'verification'),
+    expiresOn: _date(json['expiresOn']),
   );
 }
 
@@ -37,7 +58,24 @@ class DriverOrder {
     required this.status,
     required this.amountPaise,
     required this.isAvailable,
+    this.offerId,
+    this.offerExpiresAt,
     this.scheduledFor,
+    this.vendorName,
+    this.pickupAddress,
+    this.pickupContact,
+    this.customerName,
+    this.customerPhone,
+    this.dropoffAddress,
+    this.paymentMethod,
+    this.accessNotes,
+    this.capacityLitres,
+    this.vehicleRegistration,
+    this.vehicleCapacityLitres,
+    this.vehicleDocuments = const [],
+    this.driverDocuments = const [],
+    this.pickupLatitude,
+    this.pickupLongitude,
     this.latitude,
     this.longitude,
   });
@@ -49,7 +87,24 @@ class DriverOrder {
   final String status;
   final int amountPaise;
   final bool isAvailable;
+  final String? offerId;
+  final DateTime? offerExpiresAt;
   final DateTime? scheduledFor;
+  final String? vendorName;
+  final String? pickupAddress;
+  final String? pickupContact;
+  final String? customerName;
+  final String? customerPhone;
+  final String? dropoffAddress;
+  final String? paymentMethod;
+  final String? accessNotes;
+  final int? capacityLitres;
+  final String? vehicleRegistration;
+  final int? vehicleCapacityLitres;
+  final List<DriverDocument> vehicleDocuments;
+  final List<DriverDocument> driverDocuments;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
   final double? latitude;
   final double? longitude;
 
@@ -59,6 +114,8 @@ class DriverOrder {
       throw const FormatException('Driver delivery amount is invalid.');
     }
     final scheduled = json['scheduledFor'];
+    final capacity = json['vehicleCapacityLitres'];
+    final serviceCapacity = json['capacityLitres'];
     return DriverOrder(
       id: _string(json, 'id'),
       reference: _string(json, 'reference'),
@@ -67,7 +124,24 @@ class DriverOrder {
       status: _string(json, 'status'),
       amountPaise: amount.toInt(),
       isAvailable: json['isAvailable'] == true,
-      scheduledFor: scheduled is String ? DateTime.tryParse(scheduled) : null,
+      offerId: _optionalString(json['offerId']),
+      offerExpiresAt: _date(json['offerExpiresAt']),
+      scheduledFor: _date(scheduled),
+      vendorName: _optionalString(json['pickupVendorName']),
+      pickupAddress: _optionalString(json['pickupLocation']),
+      pickupContact: _optionalString(json['pickupPhone']),
+      customerName: _optionalString(json['customerName']),
+      customerPhone: _optionalString(json['customerPhone']),
+      dropoffAddress: _optionalString(json['location']),
+      paymentMethod: _optionalString(json['paymentMethod']),
+      accessNotes: _optionalString(json['accessNotes']),
+      capacityLitres: serviceCapacity is num ? serviceCapacity.toInt() : null,
+      vehicleRegistration: _optionalString(json['vehicleRegistration']),
+      vehicleCapacityLitres: capacity is num ? capacity.toInt() : null,
+      vehicleDocuments: _documents(json['vehicleDocuments']),
+      driverDocuments: _documents(json['driverDocuments']),
+      pickupLatitude: _number(json['pickupLatitude']),
+      pickupLongitude: _number(json['pickupLongitude']),
       latitude: _number(json['latitude']),
       longitude: _number(json['longitude']),
     );
@@ -104,6 +178,19 @@ String _string(Map<String, Object?> json, String key) {
 }
 
 double? _number(Object? value) => value is num ? value.toDouble() : null;
+
+DateTime? _date(Object? value) =>
+    value is String ? DateTime.tryParse(value) : null;
+
+String? _optionalString(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;
+
+List<DriverDocument> _documents(Object? value) {
+  if (value is! List) return const [];
+  return value
+      .map((document) => DriverDocument.fromJson(_map(document)))
+      .toList(growable: false);
+}
 
 Map<String, Object?> _map(Object? value) {
   if (value is Map<Object?, Object?>) return Map<String, Object?>.from(value);
