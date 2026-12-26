@@ -97,6 +97,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byType(DriverTripControlsScreen), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Slide to start trip'), 200);
     expect(find.text('Slide to start trip'), findsOneWidget);
     expect(find.text('Route map unavailable'), findsOneWidget);
     expect(tester.takeException(), isNull);

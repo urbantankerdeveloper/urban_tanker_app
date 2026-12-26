@@ -1,10 +1,9 @@
 # Urban Tanker backend analysis — Phase 0 and integration update
 
-**Status: baseline analysis updated for additive independent-driver support.**
+**Status: delivery-partner API and app integration implemented; database rollout remains pending.**
 
 Backend reviewed at `D:\Dev\ut_landing` on branch
-`feature/stepper-forms`. The worktree already contains staged deletions under
-`SECURITY_AUDIT/`; they were left untouched.
+`feature/delivery-partner-ui-redesign`.
 
 ## Executive summary
 
@@ -17,10 +16,10 @@ verification and notifications.
 It already provides much of the customer and vendor foundation: password and
 phone-OTP authentication, customer bookings and pricing, coupons, payments and
 invoices, vendor fleet CRUD, booking status transitions, delivery verification,
-location updates, documents, payouts, and notifications. Additive independent
-driver support has since been implemented in backend routes and migrations.
-The database role enum gains `driver`; existing vendor-owned driver records
-remain distinct from independently authenticated driver profiles.
+location updates, documents, payouts, and notifications. Additive delivery-
+partner support has since been implemented in backend routes and migrations.
+Authenticated driver accounts are linked to existing, approved vendor-owned
+driver records.
 
 ## Stack and structure
 
@@ -54,7 +53,7 @@ Routes below are mounted under `/api`.
 | Vendor order and assignment | `PATCH /vendor/orders/:id/transition` (and `/orders/:id`) supports actions/status and vehicle/driver assignment. `POST /vendor/location` records vehicle/vendor coordinates for an assigned booking. There is no separate driver-facing assignment acceptance endpoint. |
 | Vendor vehicles, drivers, and documents | `POST`/`PATCH /vendor/vehicles`, `/vendor/drivers`, and `/vendor/documents`; list endpoints exist. `POST /uploads/signed-url` supports authenticated uploads. |
 | Vendor delivery completion | `POST /vendor/orders/:id/delivery/verify` verifies the delivery code; this is callable in the vendor context, not an independent driver account. |
-| Independent delivery partner | `POST /driver/register` requires a recently verified partner OTP and creates a pending account. Approved drivers use `GET /driver/dashboard`, `PATCH /driver/availability`, `POST /driver/orders/:id/accept`, `PATCH /driver/orders/:id/status`, `POST /driver/orders/:id/delivery/verify`, and `POST /driver/location`. Admin review is exposed at `GET /admin/independent-drivers` and `PATCH /admin/independent-drivers/:id/review`. |
+| Delivery partner | `POST /driver/register` links a verified phone to a matching active, approved vendor driver record. `GET /driver/dashboard`, `PATCH /driver/availability`, `POST /driver/orders/:id/accept`, `POST /driver/orders/:id/reject`, `PATCH /driver/orders/:id/status`, `POST /driver/orders/:id/delivery/verify`, `POST /driver/orders/:id/issues`, and `POST /driver/location` support driver operations. Offers are limited to unassigned bookings already assigned to the driver's vendor. |
 | Notifications and support | Customer/vendor notification list/read and preference endpoints exist. Dispatcher inbox is under `/dispatcher/notifications`. `/support/requests` supports support requests. |
 | Multi-service orders | Feature-gated `customer` and `vendor` multi-service routes use separate orders, items, fulfilments, and vendor offers. Vendor offer records have server `expires_at` and are expired by a periodic sweep. |
 | Remaining app screens | Customer plan/history/account screens and core vendor/driver dashboards are implemented. Customer invoice/address flows, expanded vendor fleet management, and driver earnings/documents/profile still need design-matched implementation or should stay design-pending placeholders where the PDFs provide no screen. |
@@ -66,12 +65,14 @@ Routes below are mounted under `/api`.
 - Socket.IO authenticates the handshake using `handshake.auth.token`, resolved
   against Supabase Auth.
 - Current rooms are `customer:{userId}`, `vendor:{vendorId}`,
-  `booking:{bookingId}`, and `admins`. Booking-room membership is checked
-  against the booking's customer/vendor; there is no `driver:{id}` room.
+  `driver:{driverId}`, `booking:{bookingId}`, and `admins`. Booking-room
+  membership is checked against the booking's customer/vendor.
 - Client-to-server handlers are `vendor:join`, `booking:join`, and
   `booking:leave`. Server emits `connected` with role/vendor context.
-- Current event families include `booking.updated`,
-  `booking.vendor_accepted`, `booking.delivered`,
+- Driver events include `driver.order.new`, `driver.order.taken`, and
+  `driver.order.assigned`; access-issue reports also emit
+  `driver.access_issue.created`. Current booking event families include
+  `booking.updated`, `booking.vendor_accepted`, `booking.delivered`,
   `booking.location.updated`, `vendor.order.created`, `.taken`, `.declined`,
   and `multi_service.*`.
 - The existing handlers do not expose action acknowledgements, a common
@@ -84,16 +85,16 @@ Routes below are mounted under `/api`.
   app version. `DELETE /devices/register` deactivates that token. This is push
   token registration, not a device-ID/session binding.
 - `sendPushNotification` sends through the OneSignal REST API. Vendor order
-  creation, multi-service offers, and customer notification events currently
-  trigger push. Booking status updates also use the existing
+  creation, multi-service offers, customer notification events, and driver
+  offers/assignments trigger push. Booking status updates also use the existing
   email/SMS/WhatsApp providers. No app-specific FCM registration contract,
   custom looping alert sound, or shared socket/push `eventId` deduplication
   contract was found.
 - The design's notification sounds and settings are client work, subject to
   agreeing the push payload/channel behavior.
-- Independent drivers currently rely on dashboard refresh plus foreground
-  location polling; there is no driver offer fanout or background location
-  service.
+- The driver app refreshes offers from authenticated Socket.IO events and push
+  taps. Active-trip location uses a foreground location service on Android and
+  Always location permission/background mode on iOS.
 
 ## Gaps and proposed additions
 
@@ -102,29 +103,28 @@ coarse estimate; risk refers to compatibility/security impact.
 
 | Gap / finding | Proposed addition or modification | Effort | Risk |
 |---|---|---:|---:|
-| Independent-driver registration, role checks, approval, and trip endpoints are implemented by `20261210_add_driver_role.sql`, `20261211_add_independent_driver_workflows.sql`, and additive backend routes. The migrations are not applied or database-integration-tested. | Apply and verify migrations on a disposable database before deployment; test registration/review, concurrent acceptance, transition constraints, and delivery-code rejection/expiry. No production database was modified. | L | High |
+| Driver accounts currently require a matching, active, approved vendor-owned driver record; they are not standalone driver accounts. | Confirm whether this vendor-linked onboarding restriction is intended before deployment; do not treat registration as open self-service onboarding. | M | High |
 | `profiles.role` is a single enum value, so one account cannot hold customer and partner roles simultaneously. | If multi-role is approved, model role memberships and migrate guards/session responses without breaking existing role checks. | M-L | High |
 | Phone OTP is six digits. Partner OTP verification confirms a challenge but does not create an authenticated session. | Define role-specific OTP login/onboarding and align OTP lengths with the approved designs; preserve rate limiting and enumeration protections. | M | High |
 | MPIN endpoint accepts 4–6 digits and stores `HMAC-SHA256(OTP_HMAC_SECRET, userId + PIN)` in `user_mpin_credentials`. No verification endpoint, trivial-PIN rejection, device binding, lockout, or local biometric/session unlock exists. | User selected server/device-bound verification. Replace the current setter/hash flow with a device-bound verifier using a salted slow hash, server-enforced attempts/lockouts, recovery through full login, and device-scoped session revocation. Keep biometric success limited to unlocking the device-bound refresh token. | M-L | High |
 | Refresh sessions are Supabase sessions, not app-owned per-device sessions. `/auth/logout` globally signs out the user; device APIs only revoke push tokens. | Define per-install device registration, refresh/revocation behavior, and whether logout is local-device or account-wide before implementing app account switching. | M | High |
 | Legacy booking transitions cover `pending_vendor`, `vendor_assigned`, `accepted`, `en_route`, `arrived`, `delivered`, and `cancelled`; they do not represent all requested trip stages. | Agree the canonical state machine and role actions, then add atomic transitions and client-label mapping. | M-L | High |
-| Independent drivers see eligible legacy bookings for 15 seconds and the database acceptance RPC locks the booking row. Legacy vendor offers remain a separate flow. | Test first-valid-accept behavior against a local database, including vendor/driver races and stale offers; extend to server-side offer fanout and expiry events. | L | High |
-| Authenticated driver location and trip-stage actions exist. Driver location updates are emitted to an active booking room; there is no driver Socket.IO room, persistent presence/heartbeat, or background tracking. | Add driver-scoped realtime offer delivery and background location after mobile permission, battery, and lifecycle behavior is implemented and tested. | L | High |
+| Drivers receive offers for `vendor_assigned` bookings with no driver; acceptance uses an atomic database function and the server-controlled offer TTL. Vendor assignment and driver offers are not a parallel first-accept race. | Verify atomic transition and expiry behavior against a disposable Postgres database before deployment. | L | High |
+| Driver-scoped realtime, push offer routing, trip status, issue reporting, and background-capable location are implemented. | Verify Android foreground-service and iOS Always-permission behavior on physical devices, and validate reconnect/resync under real network loss. | M-L | High |
 | Current realtime payloads lack a shared event identity and acknowledgements; existing rooms/events differ from the proposal. | Version event envelopes; add `eventId`, server timestamp, accept/reject acknowledgements, role-scoped rooms, dedupe, and reconnect resync. Keep existing event names during a compatibility period. | M-L | High |
 | OneSignal pushes are sent without the proposed event-ID dedupe or custom per-role sound configuration. | Define one event contract for Socket.IO and OneSignal; add background/terminated routing and platform sound/channel metadata as appropriate. | M | Medium-high |
-| Delivery OTP issue/verification currently uses six digits; issuance returns the code, and vendor verification allows five failed attempts. Multi-service fulfilments use a separate five-attempt lock. | Confirm intended OTP length and role model; unify secure issuance, masked display/resend, ownership, expiry, attempt lockout, and audit behavior. | M | High |
+| Customer OTP issuance returns four digits for bookings assigned to a linked driver and retains six digits for vendor-only/unlinked-driver bookings. Driver verification is arrival-gated and rate-limited; linked-driver orders cannot be completed through the vendor OTP endpoint. | Validate linked/unlinked verification, expiry, and attempt lockout against a disposable database. | M | High |
 | Document-expiry sweep currently only logs that notifications are a TODO. | Implement expiry alerts and notification delivery once partner/vendor document rules are approved. | S-M | Medium |
 | Coupon validation and quote endpoints exist, but UI-specific coupon eligibility/caps and priority-booking rules need contract verification. | Document authoritative quote inputs/outputs and add any missing eligibility/cap/priority rules after product decisions. | M | Medium-high |
 | No endpoint was found for masked customer-driver calls or the proposed `urbantanker.in/d/{orderId}` driver link. | Add masked-call support and a short-lived, role- and order-scoped assignment link/token rather than trusting an order ID from a deep link. | M-L | High |
 | No Google Maps key configuration is provided by this API. | Keep map keys in mobile flavor configuration as requested; no backend change unless remote map config is explicitly desired. | S | Low |
 | Existing CI runs web/backend checks and builds, not Flutter flavors or mobile distribution. | Add the approved Flutter format/analyze/test/build and distribution workflows in the mobile repository. | M | Medium |
 
-## Decisions needed before implementation
+## Decisions and implementation constraints
 
 The following directions were supplied after the initial analysis:
 
-- Add a new workflow for an independent driver; retain a single role per
-  account.
+- Add a new delivery-partner workflow; retain a single role per account.
 - Offer orders to vendors and independent drivers in parallel; the first valid
   acceptance wins. Keep vendor-owned driver assignment as a separate workflow.
 - Mask customer-driver calls.
@@ -135,23 +135,21 @@ The following directions were supplied after the initial analysis:
 - Proceed with the remaining implementation phases without waiting for
   additional approval.
 
-The independent-driver request is treated as a standalone driver account
-separate from vendor-owned drivers. Server-side acceptance is atomic for driver
-requests; vendor/driver race behavior still needs database-backed verification.
-Driver requests use the 15-second window. Custom CI and distribution targets
-remain deferred.
+Current implementation links delivery-partner accounts to existing, approved
+vendor-owned driver records. Offers are dispatched only after a booking has a
+vendor and no assigned driver; parallel vendor/driver offer races are not
+implemented. Driver acceptance is atomic and uses a server-configured TTL.
+Custom CI and distribution targets remain deferred.
 
 ## Migration and deployment status
 
-The independent-driver backend additions are source-only until the two
-numbered migrations are applied. They have not been run against a database or
-validated against a disposable Postgres/Supabase instance. Do not run the
-canonical `001_initial.sql` reset against an existing database. The backend
-worktree had pre-existing modifications and staged audit-file deletions; those
-were preserved. Driver push fanout, background location, and database-backed
-concurrency/OTP tests remain incomplete.
+The delivery-partner backend additions are source-only until migrations
+`004_delivery_partner_api.sql` and `005_driver_order_issues.sql` are applied.
+They have not been run against a database or validated against a disposable
+Postgres/Supabase instance. Do not run the canonical `001_initial.sql` reset
+against an existing database.
 
-Current code checks: backend TypeScript lint passes; 549 backend tests pass
-when excluding two configuration tests affected by the environment's loaded
-`.env.local` values. Those two tests fail in the unfiltered suite due to
-configuration values differing from their expected isolated defaults.
+Current focused checks: Flutter analysis, driver/notification widget tests,
+and the app smoke test pass; backend TypeScript lint and focused driver,
+booking-lifecycle, and OTP tests pass. Android debug build still needs a
+successful Gradle/Kotlin cache validation. Database migrations were not run.
