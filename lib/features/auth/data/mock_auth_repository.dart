@@ -1,5 +1,7 @@
 import '../domain/entities/auth_challenge.dart';
 import '../domain/auth_repository.dart';
+import '../domain/entities/admin_mfa_challenge.dart';
+import '../domain/entities/auth_result.dart';
 import '../domain/entities/auth_session.dart';
 
 class MockAuthRepository implements AuthRepository {
@@ -20,16 +22,21 @@ class MockAuthRepository implements AuthRepository {
       name: 'Test Driver',
       role: UserRole.deliveryPartner,
     ),
+    _MockAccount(
+      email: 'admin@urbantanker.in',
+      password: 'AdminTestOnly123!',
+      name: 'Test Admin',
+      role: UserRole.admin,
+    ),
   ];
 
   @override
   Future<AuthSession?> restoreSession() async => null;
 
   @override
-  Future<AuthSession> signInWithPassword({
+  Future<AuthResult> signInWithPassword({
     required String identifier,
     required String password,
-    required UserRole role,
   }) async {
     if (identifier.trim().isEmpty || password.isEmpty) {
       throw const AuthException('Enter your email or username and password.');
@@ -46,46 +53,50 @@ class MockAuthRepository implements AuthRepository {
       if (!allowArbitraryCredentials) {
         throw const AuthException('No test account exists for this email.');
       }
-      return AuthSession(role: role, method: AuthMethod.password);
+      return Authenticated(
+        AuthSession(role: UserRole.customer, method: AuthMethod.password),
+      );
     }
     if (account.password != password) {
       throw const AuthException('The test account password is incorrect.');
     }
-    if (account.role != role) {
-      throw AuthException(
-        'This test account is registered as ${account.role.label.toLowerCase()}.',
+    if (account.role == UserRole.admin) {
+      return AdminMfaRequired(
+        AdminMfaChallenge(
+          challengeId: '00000000-0000-4000-8000-000000000002',
+          emailHint: 'a***@urbantanker.in',
+          firstFactorMethod: AuthMethod.password,
+          expiresInSeconds: 600,
+        ),
       );
     }
-    return AuthSession(
-      role: account.role,
-      method: AuthMethod.password,
-      userId: 'test-only-${account.role.routeSegment}',
-      name: account.name,
-      email: account.email,
+    return Authenticated(
+      AuthSession(
+        role: account.role,
+        method: AuthMethod.password,
+        userId: 'test-only-${account.role.routeSegment}',
+        name: account.name,
+        email: account.email,
+      ),
     );
   }
 
   @override
-  Future<AuthChallenge> requestOtp({
-    required String phoneNumber,
-    required UserRole role,
-  }) async {
+  Future<AuthChallenge> requestOtp({required String phoneNumber}) async {
     if (!RegExp(r'^\d{10}$').hasMatch(phoneNumber)) {
       throw const AuthException('Enter a valid 10-digit mobile number.');
     }
     return AuthChallenge(
       challengeId: '00000000-0000-4000-8000-000000000001',
       phoneNumber: phoneNumber,
-      role: role,
     );
   }
 
   @override
-  Future<AuthSession> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String challengeId,
     required String phoneNumber,
     required String code,
-    required UserRole role,
     String? name,
   }) async {
     if (!RegExp(r'^\d{10}$').hasMatch(phoneNumber)) {
@@ -94,7 +105,28 @@ class MockAuthRepository implements AuthRepository {
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       throw const AuthException('Enter the 6-digit code.');
     }
-    return AuthSession(role: role, method: AuthMethod.mobileOtp);
+    return Authenticated(
+      AuthSession(role: UserRole.customer, method: AuthMethod.mobileOtp),
+    );
+  }
+
+  @override
+  Future<AuthSession> verifyAdminMfa({
+    required AdminMfaChallenge challenge,
+    required String code,
+  }) async {
+    if (challenge.challengeId != '00000000-0000-4000-8000-000000000002' ||
+        code != '000000') {
+      throw const AuthException('The test admin verification code is invalid.');
+    }
+    return AuthSession(
+      role: UserRole.admin,
+      adminRole: AdminRole.superAdmin,
+      method: challenge.firstFactorMethod,
+      userId: 'test-only-admin',
+      name: 'Test Admin',
+      email: 'admin@urbantanker.in',
+    );
   }
 
   @override

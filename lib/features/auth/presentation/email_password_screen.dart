@@ -3,18 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/urban_tanker_wordmark.dart';
 import '../domain/auth_repository.dart';
+import '../domain/entities/auth_result.dart';
 import '../domain/entities/auth_session.dart';
 import 'auth_controller.dart';
 
 class EmailPasswordScreen extends ConsumerStatefulWidget {
-  const EmailPasswordScreen({required this.role, super.key});
-
-  final UserRole role;
+  const EmailPasswordScreen({super.key});
 
   @override
   ConsumerState<EmailPasswordScreen> createState() =>
@@ -37,18 +35,27 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    await ref
-        .read(authControllerProvider.notifier)
-        .signInWithPassword(
-          identifier: _identifierController.text,
-          password: _passwordController.text,
-          role: widget.role,
-        );
+    AuthResult result;
+    try {
+      result = await ref
+          .read(authControllerProvider.notifier)
+          .signInWithPassword(
+            identifier: _identifierController.text,
+            password: _passwordController.text,
+          );
+    } on AuthException {
+      return;
+    } on Exception {
+      return;
+    }
     if (!mounted) return;
-    if (ref.read(authControllerProvider).hasError == false) {
-      await context.push<void>(
-        '/auth/mpin?mode=setup&role=${widget.role.routeSegment}',
-      );
+    switch (result) {
+      case AdminMfaRequired(:final challenge):
+        await context.push<void>('/auth/admin-mfa', extra: challenge);
+        break;
+      case Authenticated(:final session):
+        context.go('/auth/mpin?mode=setup&role=${session.role.routeSegment}');
+        break;
     }
   }
 
@@ -56,16 +63,14 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     final error = authState.error;
-    final fontFamily = widget.role == UserRole.customer ? 'Manrope' : 'Inter';
+    const fontFamily = 'Manrope';
     final theme = Theme.of(context);
     final scopedTheme = theme.copyWith(
       textTheme: theme.textTheme.apply(fontFamily: fontFamily),
     );
 
     return Theme(
-      data: widget.role == UserRole.deliveryPartner
-          ? PartnerTheme.apply(scopedTheme)
-          : scopedTheme,
+      data: scopedTheme,
       child: Builder(
         builder: (themeContext) => Scaffold(
           appBar: AppBar(
@@ -94,17 +99,6 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      widget.role.label,
-                      style: Theme.of(themeContext).textTheme.bodyMedium
-                          ?.copyWith(
-                            color:
-                                Theme.of(themeContext)
-                                    .extension<PartnerThemeTokens>()
-                                    ?.muted ??
-                                AppColors.muted,
-                          ),
-                    ),
                     const SizedBox(height: 24),
                     AppTextField(
                       controller: _identifierController,
@@ -139,18 +133,11 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                     PrimaryButton(
                       label: 'Continue',
                       isBusy: authState.isLoading,
-                      backgroundColor: Theme.of(themeContext)
-                          .extension<PartnerThemeTokens>()
-                          ?.primary,
                       onPressed: _signIn,
                     ),
                     const SizedBox(height: 12),
                     TextButton(
-                      onPressed: () => context.go(
-                        widget.role == UserRole.customer
-                            ? '/auth/customer'
-                            : '/auth/partner?role=${widget.role.routeSegment}',
-                      ),
+                      onPressed: () => context.go('/auth/customer'),
                       child: const Text('Use mobile OTP instead'),
                     ),
                   ],

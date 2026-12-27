@@ -2,7 +2,9 @@ import 'package:dio/dio.dart';
 
 import '../../../core/storage/session_token_store.dart';
 import '../domain/auth_repository.dart';
+import '../domain/entities/admin_mfa_challenge.dart';
 import '../domain/entities/auth_challenge.dart';
+import '../domain/entities/auth_result.dart';
 import '../domain/entities/auth_session.dart';
 
 class ApiAuthRepository implements AuthRepository {
@@ -24,7 +26,8 @@ class ApiAuthRepository implements AuthRepository {
       final user = _map(response.data)['user'];
       return _sessionFromUser(_map(user), method: AuthMethod.password);
     } on DioException catch (error) {
-      if (error.response?.statusCode == 401) {
+      if (error.response?.statusCode == 401 ||
+          error.response?.statusCode == 403) {
         await tokens.clear();
         return null;
       }
@@ -33,10 +36,9 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthSession> signInWithPassword({
+  Future<AuthResult> signInWithPassword({
     required String identifier,
     required String password,
-    required UserRole role,
   }) async {
     try {
       final credential = identifier.trim();
@@ -51,27 +53,14 @@ class ApiAuthRepository implements AuthRepository {
         },
       );
       final payload = _map(response.data);
-      final session = _sessionFromUser(
-        _map(payload['user']),
-        method: AuthMethod.password,
-      );
-      if (session.role != role) {
-        throw AuthException(
-          'This account is registered as ${session.role.label.toLowerCase()}.',
-        );
-      }
-      await _saveTokens(payload);
-      return session;
+      return await _authResultFromPayload(payload, AuthMethod.password);
     } on DioException catch (error) {
       throw AuthException(_serverMessage(error));
     }
   }
 
   @override
-  Future<AuthChallenge> requestOtp({
-    required String phoneNumber,
-    required UserRole role,
-  }) async {
+  Future<AuthChallenge> requestOtp({required String phoneNumber}) async {
     try {
       final response = await dio.post<Object?>(
         '/auth/phone/request-otp',
@@ -83,22 +72,17 @@ class ApiAuthRepository implements AuthRepository {
           'The verification code could not be prepared. Try again.',
         );
       }
-      return AuthChallenge(
-        challengeId: challengeId,
-        phoneNumber: phoneNumber,
-        role: role,
-      );
+      return AuthChallenge(challengeId: challengeId, phoneNumber: phoneNumber);
     } on DioException catch (error) {
       throw AuthException(_serverMessage(error));
     }
   }
 
   @override
-  Future<AuthSession> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String challengeId,
     required String phoneNumber,
     required String code,
-    required UserRole role,
     String? name,
   }) async {
     try {
@@ -112,13 +96,30 @@ class ApiAuthRepository implements AuthRepository {
         },
       );
       final payload = _map(response.data);
+      return await _authResultFromPayload(payload, AuthMethod.mobileOtp);
+    } on DioException catch (error) {
+      throw AuthException(_serverMessage(error));
+    }
+  }
+
+  @override
+  Future<AuthSession> verifyAdminMfa({
+    required AdminMfaChallenge challenge,
+    required String code,
+  }) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/email/admin-mfa/verify-otp',
+        data: {'challengeId': challenge.challengeId, 'otp': code},
+      );
+      final payload = _map(response.data);
       final session = _sessionFromUser(
         _map(payload['user']),
-        method: AuthMethod.mobileOtp,
+        method: challenge.firstFactorMethod,
       );
-      if (session.role != role) {
-        throw AuthException(
-          'This mobile number is registered as ${session.role.label.toLowerCase()}.',
+      if (session.role != UserRole.admin || session.adminRole == null) {
+        throw const AuthException(
+          'The server returned an invalid admin session.',
         );
       }
       await _saveTokens(payload);
@@ -152,13 +153,51 @@ class ApiAuthRepository implements AuthRepository {
     Map<String, Object?> user, {
     required AuthMethod method,
   }) {
+    final role = _roleFromBackend(user['role']);
+    final adminRole = role == UserRole.admin
+        ? adminRoleFromBackend(user['adminRole'])
+        : null;
+    if (role == UserRole.admin && adminRole == null) {
+      throw const AuthException('This admin account has no valid access role.');
+    }
     return AuthSession(
-      role: _roleFromBackend(user['role']),
+      role: role,
       method: method,
+      adminRole: adminRole,
       userId: user['id'] is String ? user['id']! as String : null,
       name: user['name'] is String ? user['name']! as String : null,
       email: user['email'] is String ? user['email']! as String : null,
     );
+  }
+
+  Future<AuthResult> _authResultFromPayload(
+    Map<String, Object?> payload,
+    AuthMethod method,
+  ) async {
+    if (payload['mfaRequired'] == true) {
+      final challengeId = payload['challengeId'];
+      final emailHint = payload['emailHint'];
+      final expiresInSeconds = payload['expiresInSeconds'];
+      if (challengeId is! String ||
+          challengeId.isEmpty ||
+          emailHint is! String ||
+          expiresInSeconds is! int) {
+        throw const AuthException(
+          'The server returned an invalid MFA challenge.',
+        );
+      }
+      return AdminMfaRequired(
+        AdminMfaChallenge(
+          challengeId: challengeId,
+          emailHint: emailHint,
+          firstFactorMethod: method,
+          expiresInSeconds: expiresInSeconds,
+        ),
+      );
+    }
+    final session = _sessionFromUser(_map(payload['user']), method: method);
+    await _saveTokens(payload);
+    return Authenticated(session);
   }
 
   UserRole _roleFromBackend(Object? value) {
@@ -166,6 +205,7 @@ class ApiAuthRepository implements AuthRepository {
       'customer' => UserRole.customer,
       'vendor' => UserRole.vendor,
       'driver' || 'delivery_partner' => UserRole.deliveryPartner,
+      'admin' => UserRole.admin,
       _ => throw const AuthException(
         'This account type is not available in the mobile app.',
       ),

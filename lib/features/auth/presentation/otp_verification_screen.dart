@@ -11,6 +11,7 @@ import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../domain/auth_repository.dart';
 import '../domain/entities/auth_challenge.dart';
+import '../domain/entities/auth_result.dart';
 import '../domain/entities/auth_session.dart';
 import 'auth_controller.dart';
 
@@ -27,6 +28,7 @@ class OtpVerificationScreen extends ConsumerStatefulWidget {
 class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   final _codeController = TextEditingController();
   final _nameController = TextEditingController();
+  late AuthChallenge _challenge;
   Timer? _resendTimer;
   String? _error;
   int _resendSeconds = 30;
@@ -34,6 +36,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   @override
   void initState() {
     super.initState();
+    _challenge = widget.challenge;
     _codeController.addListener(_onCodeChanged);
     _startResendTimer();
   }
@@ -61,14 +64,16 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   Future<void> _resend() async {
     if (_resendSeconds > 0) return;
     try {
-      await ref
+      final challenge = await ref
           .read(authControllerProvider.notifier)
-          .requestOtp(
-            phoneNumber: widget.challenge.phoneNumber,
-            role: widget.challenge.role,
-          );
+          .requestOtp(phoneNumber: _challenge.phoneNumber);
       _startResendTimer();
-      if (mounted) setState(() => _error = null);
+      if (mounted) {
+        setState(() {
+          _challenge = challenge;
+          _error = null;
+        });
+      }
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = error.message);
     }
@@ -83,53 +88,50 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
   }
 
   Future<void> _verify() async {
-    await ref
-        .read(authControllerProvider.notifier)
-        .verifyOtp(
-          challengeId: widget.challenge.challengeId,
-          phoneNumber: widget.challenge.phoneNumber,
-          code: _codeController.text,
-          role: widget.challenge.role,
-          name: _nameController.text,
-        );
+    AuthResult result;
+    try {
+      result = await ref
+          .read(authControllerProvider.notifier)
+          .verifyOtp(
+            challengeId: _challenge.challengeId,
+            phoneNumber: _challenge.phoneNumber,
+            code: _codeController.text,
+            name: _nameController.text,
+          );
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+      return;
+    } on Exception {
+      if (mounted) {
+        setState(() => _error = 'Unable to verify the code. Try again.');
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }
-    final error = ref.read(authControllerProvider).error;
-    if (error == null) {
-      await context.push<void>(
-        '/auth/mpin?mode=setup&role=${widget.challenge.role.routeSegment}',
-      );
+    switch (result) {
+      case AdminMfaRequired(:final challenge):
+        await context.push<void>('/auth/admin-mfa', extra: challenge);
+        break;
+      case Authenticated(:final session):
+        context.go('/auth/mpin?mode=setup&role=${session.role.routeSegment}');
+        break;
     }
-    setState(() {
-      _error = error == null
-          ? null
-          : error is AuthException
-          ? error.message
-          : 'Unable to verify the code. Try again.';
-    });
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
-    final maskedNumber = widget.challenge.phoneNumber.replaceRange(
-      0,
-      6,
-      '••••••',
-    );
-    final fontFamily = widget.challenge.role == UserRole.customer
-        ? 'Manrope'
-        : 'Inter';
+    final maskedNumber = _challenge.phoneNumber.replaceRange(0, 6, '••••••');
+    const fontFamily = 'Manrope';
     final theme = Theme.of(context);
     final scopedTheme = theme.copyWith(
       textTheme: theme.textTheme.apply(fontFamily: fontFamily),
     );
 
     return Theme(
-      data: widget.challenge.role == UserRole.deliveryPartner
-          ? PartnerTheme.apply(scopedTheme)
-          : scopedTheme,
+      data: scopedTheme,
       child: Builder(
         builder: (themeContext) => Scaffold(
           appBar: AppBar(
@@ -162,14 +164,12 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
                               AppColors.muted,
                         ),
                   ),
-                  if (widget.challenge.role == UserRole.customer) ...[
-                    const SizedBox(height: 20),
-                    AppTextField(
-                      controller: _nameController,
-                      label: 'Name (for new accounts)',
-                      textInputAction: TextInputAction.next,
-                    ),
-                  ],
+                  const SizedBox(height: 20),
+                  AppTextField(
+                    controller: _nameController,
+                    label: 'Name (for new customer accounts)',
+                    textInputAction: TextInputAction.next,
+                  ),
                   const SizedBox(height: 24),
                   AppTextField(
                     controller: _codeController,

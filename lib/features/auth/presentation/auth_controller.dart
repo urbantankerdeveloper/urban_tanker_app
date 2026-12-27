@@ -7,7 +7,9 @@ import '../../../core/storage/session_token_store.dart';
 import '../data/api_auth_repository.dart';
 import '../data/mock_auth_repository.dart';
 import '../domain/auth_repository.dart';
+import '../domain/entities/admin_mfa_challenge.dart';
 import '../domain/entities/auth_challenge.dart';
+import '../domain/entities/auth_result.dart';
 import '../domain/entities/auth_session.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -33,55 +35,72 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     return ref.read(authRepositoryProvider).restoreSession();
   }
 
-  Future<void> signInWithPassword({
+  Future<AuthResult> signInWithPassword({
     required String identifier,
     required String password,
-    required UserRole role,
   }) async {
     final mockAuthEnabled = ref.read(appConfigProvider).mockAuthEnabled;
     state = const AsyncLoading();
-    state = await AsyncValue.guard(() async {
+    try {
       if (mockAuthEnabled) {
         await ref.read(sessionTokenStoreProvider).clear();
       }
-      return ref
+      final result = await ref
           .read(authRepositoryProvider)
-          .signInWithPassword(
-            identifier: identifier,
-            password: password,
-            role: role,
-          );
-    });
+          .signInWithPassword(identifier: identifier, password: password);
+      state = AsyncData(result is Authenticated ? result.session : null);
+      return result;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
   }
 
-  Future<AuthChallenge> requestOtp({
-    required String phoneNumber,
-    required UserRole role,
-  }) {
+  Future<AuthChallenge> requestOtp({required String phoneNumber}) {
     return ref
         .read(authRepositoryProvider)
-        .requestOtp(phoneNumber: phoneNumber, role: role);
+        .requestOtp(phoneNumber: phoneNumber);
   }
 
-  Future<void> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String challengeId,
     required String phoneNumber,
     required String code,
-    required UserRole role,
     String? name,
   }) async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
-      () => ref
+    try {
+      final result = await ref
           .read(authRepositoryProvider)
           .verifyOtp(
             challengeId: challengeId,
             phoneNumber: phoneNumber,
             code: code,
-            role: role,
             name: name,
-          ),
-    );
+          );
+      state = AsyncData(result is Authenticated ? result.session : null);
+      return result;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<AuthSession> verifyAdminMfa({
+    required AdminMfaChallenge challenge,
+    required String code,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      final session = await ref
+          .read(authRepositoryProvider)
+          .verifyAdminMfa(challenge: challenge, code: code);
+      state = AsyncData(session);
+      return session;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
   }
 
   Future<void> signOut() async {
@@ -98,29 +117,32 @@ class UnconfiguredAuthRepository implements AuthRepository {
   Future<AuthSession?> restoreSession() async => null;
 
   @override
-  Future<AuthSession> signInWithPassword({
+  Future<AuthResult> signInWithPassword({
     required String identifier,
     required String password,
-    required UserRole role,
   }) async {
     throw const AuthException('Authentication service is not configured.');
   }
 
   @override
-  Future<AuthChallenge> requestOtp({
-    required String phoneNumber,
-    required UserRole role,
-  }) async {
+  Future<AuthChallenge> requestOtp({required String phoneNumber}) async {
     throw const AuthException('Authentication service is not configured.');
   }
 
   @override
-  Future<AuthSession> verifyOtp({
+  Future<AuthResult> verifyOtp({
     required String challengeId,
     required String phoneNumber,
     required String code,
-    required UserRole role,
     String? name,
+  }) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<AuthSession> verifyAdminMfa({
+    required AdminMfaChallenge challenge,
+    required String code,
   }) async {
     throw const AuthException('Authentication service is not configured.');
   }

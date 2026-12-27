@@ -4,6 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/widgets/placeholder_screen.dart';
+import '../features/admin/presentation/admin_dashboard_screen.dart';
+import '../features/admin/presentation/admin_live_map_screen.dart';
+import '../features/admin/presentation/admin_bookings_screen.dart';
+import '../features/admin/presentation/admin_booking_detail_screen.dart';
+import '../features/admin/presentation/admin_shell_screen.dart';
 import '../features/customer/booking/presentation/customer_booking_screen.dart';
 import '../features/customer/home/presentation/customer_home_screen.dart';
 import '../features/customer/tracking/presentation/customer_tracking_screen.dart';
@@ -15,9 +20,11 @@ import '../features/partner/driver/presentation/driver_dashboard_screen.dart';
 import '../features/partner/driver/presentation/driver_order_screens.dart';
 import '../features/partner/onboarding/presentation/driver_registration_screen.dart';
 import '../features/auth/domain/entities/auth_challenge.dart';
+import '../features/auth/domain/entities/admin_mfa_challenge.dart';
 import '../features/auth/domain/entities/auth_session.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/auth_screen.dart';
+import '../features/auth/presentation/admin_mfa_screen.dart';
 import '../features/auth/presentation/email_password_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
 import '../features/auth/presentation/mpin_screen.dart';
@@ -33,22 +40,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
 
       if (session == null) {
+        if (location == '/auth/mpin') return '/auth/customer';
         return location.startsWith('/auth') ? null : '/auth/customer';
       }
 
       if ((location.startsWith('/auth') && location != '/auth/mpin') ||
           location == '/') {
-        return '/home/${session.role.routeSegment}';
+        return session.role == UserRole.admin
+            ? '/admin/home'
+            : '/home/${session.role.routeSegment}';
       }
 
       if (location.startsWith('/customer/') &&
           session.role != UserRole.customer) {
-        return '/home/${session.role.routeSegment}';
+        return session.role == UserRole.admin
+            ? '/admin/home'
+            : '/home/${session.role.routeSegment}';
       }
 
       if (location.startsWith('/driver/') &&
           session.role != UserRole.deliveryPartner) {
-        return '/home/${session.role.routeSegment}';
+        return session.role == UserRole.admin
+            ? '/admin/home'
+            : '/home/${session.role.routeSegment}';
+      }
+
+      if (location.startsWith('/admin/')) {
+        if (session.role != UserRole.admin) {
+          return '/home/${session.role.routeSegment}';
+        }
+        if (!canAccessAdminRoute(session.adminRole, location)) {
+          return '/admin/forbidden';
+        }
       }
 
       if (location.startsWith('/home/')) {
@@ -56,8 +79,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           state.pathParameters['role'],
         );
         if (requestedRole != session.role) {
-          return '/home/${session.role.routeSegment}';
+          return session.role == UserRole.admin
+              ? '/admin/home'
+              : '/home/${session.role.routeSegment}';
         }
+        if (session.role == UserRole.admin) return '/admin/home';
       }
 
       return null;
@@ -70,20 +96,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/auth/partner',
-        builder: (context, state) => AuthScreen(
-          isPartner: true,
-          initialPartnerRole:
-              userRoleFromRouteSegment(state.uri.queryParameters['role']) ??
-              UserRole.vendor,
-        ),
+        builder: (context, state) => const AuthScreen(isPartner: false),
       ),
       GoRoute(
         path: '/auth/password',
-        builder: (context, state) => EmailPasswordScreen(
-          role:
-              userRoleFromRouteSegment(state.uri.queryParameters['role']) ??
-              UserRole.customer,
-        ),
+        builder: (context, state) => const EmailPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/auth/admin-mfa',
+        builder: (context, state) {
+          final challenge = state.extra;
+          if (challenge is! AdminMfaChallenge) {
+            return const AuthScreen(isPartner: false);
+          }
+          return AdminMfaScreen(challenge: challenge);
+        },
       ),
       GoRoute(
         path: '/auth/otp',
@@ -119,32 +146,77 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             UserRole.customer => const CustomerHomeScreen(),
             UserRole.vendor => const VendorDashboardScreen(),
             UserRole.deliveryPartner => const DriverDashboardScreen(),
+            UserRole.admin => const AdminWorkspaceScreen(
+              title: 'Dashboard',
+              description: 'Admin workspace',
+            ),
           };
         },
       ),
+      ShellRoute(
+        builder: (context, state, child) =>
+            AdminShellScreen(location: state.matchedLocation, child: child),
+        routes: [
+          GoRoute(
+            path: '/admin/home',
+            builder: (context, state) => const AdminDashboardScreen(),
+          ),
+          GoRoute(
+            path: '/admin/live-map',
+            builder: (context, state) => const AdminLiveMapScreen(),
+          ),
+          GoRoute(
+            path: '/admin/bookings',
+            builder: (context, state) => const AdminBookingsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/bookings/:bookingId',
+            builder: (context, state) => AdminBookingDetailScreen(
+              bookingId: state.pathParameters['bookingId']!,
+            ),
+          ),
+          GoRoute(
+            path: '/admin/partners',
+            builder: (context, state) => const AdminWorkspaceScreen(
+              title: 'Partners',
+              description: 'Partner reviews, documents and approvals will be added in Phase 4.',
+            ),
+          ),
+          GoRoute(
+            path: '/admin/settings',
+            builder: (context, state) => const AdminWorkspaceScreen(
+              title: 'Settings',
+              description: 'Pricing, payments, coupons and access settings will be added in Phase 5.',
+            ),
+          ),
+          GoRoute(
+            path: '/admin/forbidden',
+            builder: (context, state) => const AdminWorkspaceScreen(
+              title: 'Access restricted',
+              description: 'Your admin role does not have access to this area.',
+            ),
+          ),
+        ],
+      ),
       GoRoute(
         path: '/driver/request/:id',
-        builder: (context, state) => DriverRequestScreen(
-          orderId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            DriverRequestScreen(orderId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/driver/assigned/:id',
-        builder: (context, state) => DriverAssignedOrderScreen(
-          orderId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            DriverAssignedOrderScreen(orderId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/driver/access-issue/:id',
-        builder: (context, state) => DriverAccessIssueScreen(
-          orderId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            DriverAccessIssueScreen(orderId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/driver/trip/:id',
-        builder: (context, state) => DriverTripControlsScreen(
-          orderId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            DriverTripControlsScreen(orderId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/customer/bookings',

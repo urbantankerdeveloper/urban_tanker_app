@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/partner_theme_tokens.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../domain/entities/auth_session.dart';
+import 'auth_controller.dart';
 
 enum MpinMode { setup, unlock }
 
@@ -31,9 +32,12 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
 
   String get _mpinKey => 'urban_tanker_${widget.role.routeSegment}_mpin';
 
-  String get _homeRoute => '/home/${widget.role.routeSegment}';
+  String get _homeRoute => widget.role == UserRole.admin
+      ? '/admin/home'
+      : '/home/${widget.role.routeSegment}';
 
-  String get _otpRoute => widget.role == UserRole.customer
+  String get _otpRoute =>
+      widget.role == UserRole.customer || widget.role == UserRole.admin
       ? '/auth/customer'
       : '/auth/partner?role=${widget.role.routeSegment}';
 
@@ -109,6 +113,17 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
     }
   }
 
+  Future<void> _signOutFromLock() async {
+    try {
+      await ref.read(authControllerProvider.notifier).signOut();
+      if (mounted) context.go('/auth/customer');
+    } on PlatformException {
+      if (mounted) {
+        setState(() => _error = 'Unable to clear saved credentials.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isSetup = widget.mode == MpinMode.setup;
@@ -126,12 +141,14 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
             ),
       child: Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            onPressed: isSetup
-                ? () => context.go(_homeRoute)
-                : () => context.go(_otpRoute),
-            icon: const Icon(Icons.arrow_back),
-          ),
+          leading: widget.role == UserRole.admin && isSetup
+              ? null
+              : IconButton(
+                  onPressed: isSetup
+                      ? () => context.go(_homeRoute)
+                      : () => context.go(_otpRoute),
+                  icon: const Icon(Icons.arrow_back),
+                ),
         ),
         body: SafeArea(
           child: SingleChildScrollView(
@@ -221,11 +238,17 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => context.go(_otpRoute),
-                    child: const Text('Use OTP instead'),
-                  ),
-                ] else ...[
+                  if (widget.role == UserRole.admin)
+                    TextButton(
+                      onPressed: _signOutFromLock,
+                      child: const Text('Sign out and sign in again'),
+                    )
+                  else
+                    TextButton(
+                      onPressed: () => context.go(_otpRoute),
+                      child: const Text('Use OTP instead'),
+                    ),
+                ] else if (widget.role != UserRole.admin) ...[
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () => context.go(_homeRoute),

@@ -70,7 +70,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     try {
       final challenge = await ref
           .read(authControllerProvider.notifier)
-          .requestOtp(phoneNumber: _phoneController.text, role: _role);
+          .requestOtp(phoneNumber: _phoneController.text);
       if (!mounted) {
         return;
       }
