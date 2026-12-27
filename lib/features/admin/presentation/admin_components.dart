@@ -16,11 +16,13 @@ class AdminPageHeader extends StatelessWidget {
   const AdminPageHeader({
     required this.title,
     required this.subtitle,
+    this.action,
     super.key,
   });
 
   final String title;
   final String subtitle;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -31,13 +33,20 @@ class AdminPageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ?action,
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -252,3 +261,6 @@ Widget adminActionButton({
           ),
   );
 }
+
+String adminErrorMessage(Object error, String fallback) =>
+    error is AdminRequestFailure ? error.message : fallback;

@@ -37,12 +37,20 @@ bool canAccessAdminRoute(AdminRole? role, String location) {
   if (location == '/admin/forbidden' || location == '/admin/home') return true;
   if (location.startsWith('/admin/bookings') ||
       location.startsWith('/admin/partners') ||
-      location.startsWith('/admin/live-map')) {
+      location.startsWith('/admin/live-map') ||
+      location.startsWith('/admin/alerts')) {
     return role == AdminRole.superAdmin || role == AdminRole.operations;
   }
   if (location.startsWith('/admin/payments') ||
       location.startsWith('/admin/refunds')) {
     return role == AdminRole.superAdmin || role == AdminRole.finance;
+  }
+  if (location.startsWith('/admin/pricing') ||
+      location.startsWith('/admin/coupons') ||
+      location.startsWith('/admin/users') ||
+      location.startsWith('/admin/reports') ||
+      location.startsWith('/admin/audit')) {
+    return role == AdminRole.superAdmin;
   }
   return location.startsWith('/admin/settings');
 }

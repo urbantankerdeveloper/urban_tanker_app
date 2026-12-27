@@ -8,6 +8,16 @@ import '../features/admin/presentation/admin_dashboard_screen.dart';
 import '../features/admin/presentation/admin_live_map_screen.dart';
 import '../features/admin/presentation/admin_bookings_screen.dart';
 import '../features/admin/presentation/admin_booking_detail_screen.dart';
+import '../features/admin/presentation/admin_partners_screen.dart';
+import '../features/admin/presentation/admin_partner_detail_screen.dart';
+import '../features/admin/presentation/admin_payments_screen.dart';
+import '../features/admin/presentation/admin_pricing_screen.dart';
+import '../features/admin/presentation/admin_coupons_screen.dart';
+import '../features/admin/presentation/admin_settings_screen.dart';
+import '../features/admin/presentation/admin_alerts_screen.dart';
+import '../features/admin/presentation/admin_users_screen.dart';
+import '../features/admin/presentation/admin_reports_screen.dart';
+import '../features/admin/presentation/admin_audit_screen.dart';
 import '../features/admin/presentation/admin_shell_screen.dart';
 import '../features/customer/booking/presentation/customer_booking_screen.dart';
 import '../features/customer/home/presentation/customer_home_screen.dart';
@@ -177,17 +187,46 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/partners',
-            builder: (context, state) => const AdminWorkspaceScreen(
-              title: 'Partners',
-              description: 'Partner reviews, documents and approvals will be added in Phase 4.',
+            builder: (context, state) => const AdminPartnersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/partners/:type/:id',
+            builder: (context, state) => AdminPartnerDetailScreen(
+              type: state.pathParameters['type']!,
+              id: state.pathParameters['id']!,
             ),
           ),
           GoRoute(
             path: '/admin/settings',
-            builder: (context, state) => const AdminWorkspaceScreen(
-              title: 'Settings',
-              description: 'Pricing, payments, coupons and access settings will be added in Phase 5.',
-            ),
+            builder: (context, state) => const AdminSettingsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/payments',
+            builder: (context, state) => const AdminPaymentsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/pricing',
+            builder: (context, state) => const AdminPricingScreen(),
+          ),
+          GoRoute(
+            path: '/admin/coupons',
+            builder: (context, state) => const AdminCouponsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/alerts',
+            builder: (context, state) => const AdminAlertsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/users',
+            builder: (context, state) => const AdminUsersScreen(),
+          ),
+          GoRoute(
+            path: '/admin/reports',
+            builder: (context, state) => const AdminReportsScreen(),
+          ),
+          GoRoute(
+            path: '/admin/audit',
+            builder: (context, state) => const AdminAuditScreen(),
           ),
           GoRoute(
             path: '/admin/forbidden',

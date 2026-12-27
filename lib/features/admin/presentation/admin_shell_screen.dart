@@ -27,10 +27,15 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
     with WidgetsBindingObserver {
   static const _idleLockDuration = Duration(minutes: 15);
   static const _secureStorage = FlutterSecureStorage();
-  static const _tabs = [
+  static const _operationsTabs = [
     _AdminTab('Home', Icons.home_outlined, '/admin/home'),
     _AdminTab('Bookings', Icons.receipt_long_outlined, '/admin/bookings'),
     _AdminTab('Partners', Icons.groups_outlined, '/admin/partners'),
+    _AdminTab('Settings', Icons.settings_outlined, '/admin/settings'),
+  ];
+  static const _financeTabs = [
+    _AdminTab('Home', Icons.home_outlined, '/admin/home'),
+    _AdminTab('Payments', Icons.payments_outlined, '/admin/payments'),
     _AdminTab('Settings', Icons.settings_outlined, '/admin/settings'),
   ];
 
@@ -116,8 +121,8 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
     }
   }
 
-  int get _selectedIndex {
-    final index = _tabs.indexWhere(
+  int _selectedIndex(List<_AdminTab> tabs) {
+    final index = tabs.indexWhere(
       (tab) => widget.location.startsWith(tab.location),
     );
     return index < 0 ? 0 : index;
@@ -178,6 +183,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
   }
 
   Widget _buildNavigation(AdminRole? adminRole) {
+    final tabs = adminRole == AdminRole.finance
+        ? _financeTabs
+        : _operationsTabs;
+    final selectedIndex = _selectedIndex(tabs);
     return SafeArea(
       top: false,
       child: Padding(
@@ -191,8 +200,10 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
             height: 68,
             child: Row(
               children: [
-                for (var index = 0; index < _tabs.length; index++)
-                  Expanded(child: _buildTab(index, adminRole)),
+                for (var index = 0; index < tabs.length; index++)
+                  Expanded(
+                    child: _buildTab(index, selectedIndex, tabs, adminRole),
+                  ),
               ],
             ),
           ),
@@ -201,9 +212,14 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
     );
   }
 
-  Widget _buildTab(int index, AdminRole? adminRole) {
-    final tab = _tabs[index];
-    final isSelected = _selectedIndex == index;
+  Widget _buildTab(
+    int index,
+    int selectedIndex,
+    List<_AdminTab> tabs,
+    AdminRole? adminRole,
+  ) {
+    final tab = tabs[index];
+    final isSelected = selectedIndex == index;
     final isAllowed = canAccessAdminRoute(adminRole, tab.location);
     return Semantics(
       button: true,

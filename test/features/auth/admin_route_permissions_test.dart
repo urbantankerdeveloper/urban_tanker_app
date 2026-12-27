@@ -13,6 +13,10 @@ void main() {
         isTrue,
       );
       expect(
+        canAccessAdminRoute(AdminRole.operations, '/admin/alerts'),
+        isTrue,
+      );
+      expect(
         canAccessAdminRoute(AdminRole.operations, '/admin/payments'),
         isFalse,
       );
@@ -34,6 +38,8 @@ void main() {
       expect(canAccessAdminRoute(AdminRole.finance, '/admin/settings'), isTrue);
       expect(canAccessAdminRoute(AdminRole.finance, '/admin/payments'), isTrue);
       expect(canAccessAdminRoute(AdminRole.finance, '/admin/refunds'), isTrue);
+      expect(canAccessAdminRoute(AdminRole.finance, '/admin/pricing'), isFalse);
+      expect(canAccessAdminRoute(AdminRole.finance, '/admin/coupons'), isFalse);
     });
 
     test('Super admin can open every admin area', () {
@@ -53,6 +59,7 @@ void main() {
         canAccessAdminRoute(AdminRole.superAdmin, '/admin/payments'),
         isTrue,
       );
+      expect(canAccessAdminRoute(AdminRole.superAdmin, '/admin/audit'), isTrue);
     });
   });
 }
