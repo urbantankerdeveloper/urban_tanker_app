@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../booking/domain/customer_order.dart';
 import '../../booking/domain/customer_service.dart';
@@ -152,10 +153,10 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _roundButton(
-                    icon: Icons.menu_rounded,
-                    label: 'Menu',
-                    onPressed: () => context.push<void>('/customer/account'),
+                  _profileButton(
+                    context,
+                    name: session?.name ?? '',
+                    imageUrl: session?.avatarUrl,
                   ),
                   Expanded(
                     child: Padding(
@@ -445,6 +446,23 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
         tooltip: label,
         onPressed: onPressed,
         icon: Icon(icon, color: AppColors.ink),
+      ),
+    );
+  }
+
+  Widget _profileButton(
+    BuildContext context, {
+    required String name,
+    String? imageUrl,
+  }) {
+    return Material(
+      color: AppColors.white,
+      shape: const CircleBorder(),
+      elevation: 3,
+      child: IconButton(
+        tooltip: 'Account',
+        onPressed: () => context.push<void>('/customer/account'),
+        icon: ProfileAvatar(name: name, imageUrl: imageUrl, radius: 16),
       ),
     );
   }

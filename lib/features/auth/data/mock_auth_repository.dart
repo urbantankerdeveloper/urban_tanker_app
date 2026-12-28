@@ -82,6 +82,85 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<SignupResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    required String phoneChallengeId,
+    required String phoneOtp,
+    String emailChallengeId = '',
+    String emailOtp = '',
+  }) async {
+    if (!RegExp(r'^[6-9]\d{9}$').hasMatch(phone) ||
+        !RegExp(r'^\d{6}$').hasMatch(phoneOtp) ||
+        phoneChallengeId != '00000000-0000-4000-8000-000000000001' ||
+        password.length < 8) {
+      throw const AuthException(
+        'Verify your mobile number, then enter a valid password.',
+      );
+    }
+    if (emailChallengeId.isEmpty && emailOtp.isEmpty) {
+      return const SignupResult(emailVerificationRequired: true);
+    }
+    if (!RegExp(r'^\d{6}$').hasMatch(emailOtp) ||
+        emailChallengeId != '00000000-0000-4000-8000-000000000003') {
+      throw const AuthException('Enter the 6-digit email verification code.');
+    }
+    return SignupResult(
+      session: AuthSession(
+        role: role,
+        roles: [role],
+        method: AuthMethod.password,
+        name: name,
+        email: email,
+      ),
+    );
+  }
+
+  @override
+  Future<String> requestSignupEmailOtp({required String email}) async {
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+      throw const AuthException('Enter a valid email address.');
+    }
+    return '00000000-0000-4000-8000-000000000003';
+  }
+
+  @override
+  Future<EmailVerificationResult> verifySignupEmail({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) async {
+    if (challengeId != '00000000-0000-4000-8000-000000000003' ||
+        !RegExp(r'^\d{6}$').hasMatch(code)) {
+      throw const AuthException('Enter the 6-digit email verification code.');
+    }
+    return EmailVerificationResult(
+      session: AuthSession(
+        role: UserRole.customer,
+        method: AuthMethod.password,
+        email: email,
+      ),
+    );
+  }
+
+  @override
+  Future<AuthSession> addRole(UserRole role) async => AuthSession(
+    role: role,
+    roles: UserRole.values,
+    method: AuthMethod.password,
+  );
+
+  @override
+  Future<AuthSession> selectRole(UserRole role) async => AuthSession(
+    role: role,
+    roles: UserRole.values,
+    method: AuthMethod.password,
+  );
+
+  @override
   Future<AuthChallenge> requestOtp({required String phoneNumber}) async {
     if (!RegExp(r'^\d{10}$').hasMatch(phoneNumber)) {
       throw const AuthException('Enter a valid 10-digit mobile number.');

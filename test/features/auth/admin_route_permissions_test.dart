@@ -61,5 +61,13 @@ void main() {
       );
       expect(canAccessAdminRoute(AdminRole.superAdmin, '/admin/audit'), isTrue);
     });
+
+    test('an admin without an access role is limited to the dashboard', () {
+      expect(canAccessAdminRoute(null, '/admin/home'), isTrue);
+      expect(canAccessAdminRoute(null, '/admin/forbidden'), isTrue);
+      expect(canAccessAdminRoute(null, '/admin/bookings'), isFalse);
+      expect(canAccessAdminRoute(null, '/admin/settings'), isFalse);
+      expect(canAccessAdminRoute(null, '/admin/users'), isFalse);
+    });
   });
 }

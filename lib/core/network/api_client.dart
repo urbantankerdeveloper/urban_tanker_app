@@ -157,6 +157,7 @@ class _SessionInterceptor extends Interceptor {
 
   bool _isPublicAuthRequest(String path) {
     return path.endsWith('/auth/login') ||
+        path.endsWith('/auth/signup') ||
         path.endsWith('/auth/phone/request-otp') ||
         path.endsWith('/auth/phone/verify-otp') ||
         path.endsWith('/auth/mobile-refresh');

@@ -9,6 +9,7 @@ class AppTextField extends StatelessWidget {
     this.keyboardType,
     this.obscureText = false,
     this.validator,
+    this.onChanged,
     this.textInputAction,
     this.inputFormatters,
     this.maxLength,
@@ -22,6 +23,7 @@ class AppTextField extends StatelessWidget {
   final TextInputType? keyboardType;
   final bool obscureText;
   final String? Function(String?)? validator;
+  final ValueChanged<String>? onChanged;
   final TextInputAction? textInputAction;
   final List<TextInputFormatter>? inputFormatters;
   final int? maxLength;
@@ -35,6 +37,7 @@ class AppTextField extends StatelessWidget {
       obscureText: obscureText,
       textInputAction: textInputAction,
       textCapitalization: textCapitalization,
+      onChanged: onChanged,
       validator: validator,
       inputFormatters: inputFormatters,
       maxLength: maxLength,

@@ -183,7 +183,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
   }
 
   Widget _buildNavigation(AdminRole? adminRole) {
-    final tabs = adminRole == AdminRole.finance
+    final tabs = adminRole == null
+        ? const [_AdminTab('Home', Icons.home_outlined, '/admin/home')]
+        : adminRole == AdminRole.finance
         ? _financeTabs
         : _operationsTabs;
     final selectedIndex = _selectedIndex(tabs);

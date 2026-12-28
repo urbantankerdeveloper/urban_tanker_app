@@ -38,6 +38,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
   Future<AuthResult> signInWithPassword({
     required String identifier,
     required String password,
+    UserRole? requestedRole,
   }) async {
     final mockAuthEnabled = ref.read(appConfigProvider).mockAuthEnabled;
     state = const AsyncLoading();
@@ -45,11 +46,106 @@ class AuthController extends AsyncNotifier<AuthSession?> {
       if (mockAuthEnabled) {
         await ref.read(sessionTokenStoreProvider).clear();
       }
-      final result = await ref
-          .read(authRepositoryProvider)
-          .signInWithPassword(identifier: identifier, password: password);
+      final repository = ref.read(authRepositoryProvider);
+      var result = await repository.signInWithPassword(
+        identifier: identifier,
+        password: password,
+      );
+      if (result case Authenticated(:final session)) {
+        final roleToAdd = requestedRole;
+        if (roleToAdd != null) {
+          final selectedSession = session.roles.contains(roleToAdd)
+              ? await repository.selectRole(roleToAdd)
+              : await repository.addRole(roleToAdd);
+          result = Authenticated(selectedSession);
+        }
+      }
       state = AsyncData(result is Authenticated ? result.session : null);
       return result;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<SignupResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    required String phoneChallengeId,
+    required String phoneOtp,
+    String emailChallengeId = '',
+    String emailOtp = '',
+  }) async {
+    state = const AsyncLoading();
+    try {
+      final result = await ref
+          .read(authRepositoryProvider)
+          .signUp(
+            name: name,
+            phone: phone,
+            email: email,
+            password: password,
+            role: role,
+            phoneChallengeId: phoneChallengeId,
+            phoneOtp: phoneOtp,
+            emailChallengeId: emailChallengeId,
+            emailOtp: emailOtp,
+          );
+      state = AsyncData(result.session);
+      return result;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<String> requestSignupEmailOtp({required String email}) {
+    return ref.read(authRepositoryProvider).requestSignupEmailOtp(email: email);
+  }
+
+  Future<EmailVerificationResult> verifySignupEmail({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) async {
+    state = const AsyncLoading();
+    try {
+      final result = await ref
+          .read(authRepositoryProvider)
+          .verifySignupEmail(
+            email: email,
+            challengeId: challengeId,
+            code: code,
+          );
+      state = AsyncData(result.session);
+      return result;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<AuthSession> addRole(UserRole role) async {
+    state = const AsyncLoading();
+    try {
+      final session = await ref.read(authRepositoryProvider).addRole(role);
+      state = AsyncData(session);
+      return session;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      rethrow;
+    }
+  }
+
+  Future<AuthSession> selectRole(UserRole role) async {
+    state = const AsyncLoading();
+    try {
+      final session = await ref.read(authRepositoryProvider).selectRole(role);
+      state = AsyncData(session);
+      return session;
     } catch (error, stackTrace) {
       state = AsyncError(error, stackTrace);
       rethrow;
@@ -108,6 +204,26 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     await ref.read(authRepositoryProvider).signOut();
     state = const AsyncData(null);
   }
+
+  void updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+  }) {
+    final session = state.asData?.value;
+    if (session == null) {
+      throw StateError('Cannot update a profile without an active session.');
+    }
+    state = AsyncData(session.copyWith(name: name, email: email, phone: phone));
+  }
+
+  void updateProfilePhoto({required String avatarUrl}) {
+    final session = state.asData?.value;
+    if (session == null) {
+      throw StateError('Cannot update a profile without an active session.');
+    }
+    state = AsyncData(session.copyWith(avatarUrl: avatarUrl));
+  }
 }
 
 class UnconfiguredAuthRepository implements AuthRepository {
@@ -121,6 +237,45 @@ class UnconfiguredAuthRepository implements AuthRepository {
     required String identifier,
     required String password,
   }) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<SignupResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    required String phoneChallengeId,
+    required String phoneOtp,
+    String emailChallengeId = '',
+    String emailOtp = '',
+  }) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<String> requestSignupEmailOtp({required String email}) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<EmailVerificationResult> verifySignupEmail({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<AuthSession> addRole(UserRole role) async {
+    throw const AuthException('Authentication service is not configured.');
+  }
+
+  @override
+  Future<AuthSession> selectRole(UserRole role) async {
     throw const AuthException('Authentication service is not configured.');
   }
 

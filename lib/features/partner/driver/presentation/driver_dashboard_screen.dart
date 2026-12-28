@@ -11,6 +11,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../../../core/theme/partner_theme_tokens.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/storage/session_token_store.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../data/driver_location_tracker.dart';
 import '../domain/driver_dashboard.dart';
@@ -172,6 +173,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final dashboard = ref.watch(driverDashboardProvider);
+    final profile = ref.watch(authControllerProvider).asData?.value;
     return Theme(
       data: PartnerTheme.apply(Theme.of(context)),
       child: Scaffold(
@@ -183,7 +185,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
                 : 'Your delivery dashboard could not be loaded.',
             onRetry: () => ref.invalidate(driverDashboardProvider),
           ),
-          data: _buildDashboard,
+          data: (dashboard) =>
+              _buildDashboard(dashboard, profile?.name, profile?.avatarUrl),
         ),
         bottomNavigationBar: _bottomNavigation(context),
       ),
@@ -216,7 +219,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
             _navItem(
               Icons.person_outline_rounded,
               'Profile',
-              onTap: () => context.push<void>('/placeholder/driver-profile'),
+              onTap: () => context.push<void>('/profile'),
             ),
           ],
         ),
@@ -265,7 +268,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
     );
   }
 
-  Widget _buildDashboard(DriverDashboard dashboard) {
+  Widget _buildDashboard(
+    DriverDashboard dashboard,
+    String? profileName,
+    String? profileAvatarUrl,
+  ) {
     final tracker = ref.read(driverLocationTrackerProvider);
     _locationTracker = tracker;
     tracker.updateBookings(
@@ -323,12 +330,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
           ],
           if (_saving) const LinearProgressIndicator(),
           _HomeHeader(
-            name: dashboard.driver.name,
+            name: profileName ?? dashboard.driver.name,
+            avatarUrl: profileAvatarUrl,
             isOnline: dashboard.driver.isOnline,
             isBusy: _saving,
             onAvailabilityChanged: _setAvailability,
             onNotifications: () =>
                 context.push<void>('/placeholder/notifications'),
+            onProfileTap: () => context.push<void>('/profile'),
             onSignOut: _signOut,
           ),
           const SizedBox(height: 16),
@@ -481,9 +490,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(
-              onPressed: () => context.push<void>(
-                '/driver/request/${order.id}',
-              ),
+              onPressed: () =>
+                  context.push<void>('/driver/request/${order.id}'),
               style: FilledButton.styleFrom(
                 backgroundColor: _tokens.white,
                 foregroundColor: _tokens.darkerSurface,
@@ -511,18 +519,22 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
 class _HomeHeader extends StatelessWidget {
   const _HomeHeader({
     required this.name,
+    this.avatarUrl,
     required this.isOnline,
     required this.isBusy,
     required this.onAvailabilityChanged,
     required this.onNotifications,
+    required this.onProfileTap,
     required this.onSignOut,
   });
 
   final String name;
+  final String? avatarUrl;
   final bool isOnline;
   final bool isBusy;
   final ValueChanged<bool> onAvailabilityChanged;
   final VoidCallback onNotifications;
+  final VoidCallback onProfileTap;
   final VoidCallback onSignOut;
 
   @override
@@ -544,13 +556,15 @@ class _HomeHeader extends StatelessWidget {
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: tokens.borderStrong,
-                child: Icon(
-                  Icons.person_rounded,
-                  color: tokens.primary,
-                  size: 30,
+              InkWell(
+                onTap: onProfileTap,
+                customBorder: const CircleBorder(),
+                child: ProfileAvatar(
+                  name: name,
+                  imageUrl: avatarUrl,
+                  radius: 26,
+                  backgroundColor: tokens.borderStrong,
+                  foregroundColor: tokens.primary,
                 ),
               ),
               const SizedBox(width: 12),

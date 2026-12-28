@@ -169,11 +169,14 @@ class _ToolLink extends StatelessWidget {
   final IconData icon;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Icon(icon, color: adminPrimary),
-    title: Text(title, style: const TextStyle(color: adminInk)),
-    trailing: const Icon(Icons.chevron_right, color: adminMuted),
-    onTap: () => context.go(location),
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: ListTile(
+      leading: Icon(icon, color: adminPrimary),
+      title: Text(title, style: const TextStyle(color: adminInk)),
+      trailing: const Icon(Icons.chevron_right, color: adminMuted),
+      onTap: () => context.go(location),
+    ),
   );
 }
 

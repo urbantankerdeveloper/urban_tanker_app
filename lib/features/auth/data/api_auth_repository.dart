@@ -55,7 +55,130 @@ class ApiAuthRepository implements AuthRepository {
       final payload = _map(response.data);
       return await _authResultFromPayload(payload, AuthMethod.password);
     } on DioException catch (error) {
-      throw AuthException(_serverMessage(error));
+      throw _authException(error);
+    }
+  }
+
+  @override
+  Future<SignupResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    required String phoneChallengeId,
+    required String phoneOtp,
+    String emailChallengeId = '',
+    String emailOtp = '',
+  }) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/signup',
+        data: {
+          'name': name.trim(),
+          'phone': phone,
+          'email': email.trim(),
+          'password': password,
+          'role': _roleToBackend(role),
+          'phoneChallengeId': phoneChallengeId,
+          'phoneOtp': phoneOtp,
+          if (emailChallengeId.isNotEmpty && emailOtp.isNotEmpty) ...{
+            'emailChallengeId': emailChallengeId,
+            'emailOtp': emailOtp,
+          },
+        },
+      );
+      final payload = _map(response.data);
+      if (payload['emailVerificationRequired'] == true) {
+        return const SignupResult(emailVerificationRequired: true);
+      }
+      final session = _sessionFromUser(
+        _map(payload['user']),
+        method: AuthMethod.password,
+        fallbackRoles: [role],
+      );
+      await _saveTokens(payload);
+      return SignupResult(session: session);
+    } on DioException catch (error) {
+      throw _authException(error);
+    }
+  }
+
+  @override
+  Future<String> requestSignupEmailOtp({required String email}) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/email/signup/request-otp',
+        data: {'email': email.trim()},
+      );
+      final challengeId = _map(response.data)['challengeId'];
+      if (challengeId is! String || challengeId.isEmpty) {
+        throw const AuthException(
+          'The email verification code could not be prepared. Try again.',
+        );
+      }
+      return challengeId;
+    } on DioException catch (error) {
+      throw _authException(error);
+    }
+  }
+
+  @override
+  Future<EmailVerificationResult> verifySignupEmail({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/email/verify-otp',
+        data: {'email': email.trim(), 'challengeId': challengeId, 'otp': code},
+      );
+      final payload = _map(response.data);
+      if (payload['approvalPending'] == true) {
+        return const EmailVerificationResult(approvalPending: true);
+      }
+      final session = _sessionFromUser(
+        _map(payload['user']),
+        method: AuthMethod.password,
+      );
+      await _saveTokens(payload);
+      return EmailVerificationResult(session: session);
+    } on DioException catch (error) {
+      throw _authException(error);
+    }
+  }
+
+  @override
+  Future<AuthSession> addRole(UserRole role) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/roles',
+        data: {'role': _roleToBackend(role)},
+      );
+      final roles = _rolesFromBackend(_map(response.data)['roles']);
+      if (!roles.contains(role)) {
+        throw const AuthException('The requested account type was not added.');
+      }
+      return await selectRole(role);
+    } on DioException catch (error) {
+      throw _authException(error);
+    }
+  }
+
+  @override
+  Future<AuthSession> selectRole(UserRole role) async {
+    try {
+      final response = await dio.post<Object?>(
+        '/auth/select-role',
+        data: {'role': _roleToBackend(role)},
+      );
+      return _sessionFromUser(
+        _map(_map(response.data)['user']),
+        method: AuthMethod.password,
+      );
+    } on DioException catch (error) {
+      throw _authException(error);
     }
   }
 
@@ -117,7 +240,7 @@ class ApiAuthRepository implements AuthRepository {
         _map(payload['user']),
         method: challenge.firstFactorMethod,
       );
-      if (session.role != UserRole.admin || session.adminRole == null) {
+      if (session.role != UserRole.admin) {
         throw const AuthException(
           'The server returned an invalid admin session.',
         );
@@ -152,14 +275,13 @@ class ApiAuthRepository implements AuthRepository {
   AuthSession _sessionFromUser(
     Map<String, Object?> user, {
     required AuthMethod method,
+    List<UserRole> fallbackRoles = const [],
   }) {
     final role = _roleFromBackend(user['role']);
     final adminRole = role == UserRole.admin
         ? adminRoleFromBackend(user['adminRole'])
         : null;
-    if (role == UserRole.admin && adminRole == null) {
-      throw const AuthException('This admin account has no valid access role.');
-    }
+    final roles = _rolesFromBackend(user['roles']);
     return AuthSession(
       role: role,
       method: method,
@@ -167,6 +289,13 @@ class ApiAuthRepository implements AuthRepository {
       userId: user['id'] is String ? user['id']! as String : null,
       name: user['name'] is String ? user['name']! as String : null,
       email: user['email'] is String ? user['email']! as String : null,
+      phone: user['phone'] is String ? user['phone']! as String : null,
+      avatarUrl: user['avatarUrl'] is String
+          ? user['avatarUrl']! as String
+          : null,
+      roles: roles.isEmpty
+          ? (fallbackRoles.isEmpty ? [role] : fallbackRoles)
+          : roles,
     );
   }
 
@@ -212,6 +341,22 @@ class ApiAuthRepository implements AuthRepository {
     };
   }
 
+  String _roleToBackend(UserRole role) => switch (role) {
+    UserRole.customer => 'customer',
+    UserRole.vendor => 'vendor',
+    UserRole.deliveryPartner => 'driver',
+    UserRole.admin => 'admin',
+  };
+
+  List<UserRole> _rolesFromBackend(Object? value) {
+    if (value is! List) return [];
+    return value
+        .map((role) => role is String ? _roleFromBackend(role) : null)
+        .whereType<UserRole>()
+        .toSet()
+        .toList();
+  }
+
   Map<String, Object?> _map(Object? value) {
     if (value is Map<String, Object?>) {
       return value;
@@ -228,5 +373,16 @@ class ApiAuthRepository implements AuthRepository {
       return data['error']! as String;
     }
     return 'Unable to reach the authentication service. Try again.';
+  }
+
+  AuthException _authException(DioException error) {
+    final data = error.response?.data;
+    if (data is Map && data['code'] == 'ACCOUNT_EXISTS') {
+      return const AccountExistsException();
+    }
+    if (data is Map && data['code'] == 'EMAIL_VERIFICATION_REQUIRED') {
+      return const EmailVerificationRequiredException();
+    }
+    return AuthException(_serverMessage(error));
   }
 }

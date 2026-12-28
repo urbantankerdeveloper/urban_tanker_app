@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../data/api_vendor_repository.dart';
 import '../domain/vendor_dashboard.dart';
@@ -171,10 +172,22 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final dashboard = ref.watch(vendorDashboardProvider);
+    final session = ref.watch(authControllerProvider).asData?.value;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Vendor fleet'),
         actions: [
+          IconButton(
+            tooltip: 'Edit profile',
+            onPressed: () => context.push<void>('/profile'),
+            icon: ProfileAvatar(
+              name: session?.name ?? '',
+              imageUrl: session?.avatarUrl,
+              radius: 18,
+              backgroundColor: AppColors.teal50,
+              foregroundColor: AppColors.aqua,
+            ),
+          ),
           IconButton(
             tooltip: 'Sign out',
             onPressed: _signOut,

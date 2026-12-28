@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/profile_avatar.dart';
+import '../../auth/presentation/auth_controller.dart';
 import '../domain/admin_repository.dart';
 
 const adminPrimary = Color(0xFF0E4F58);
@@ -12,7 +15,7 @@ const adminMuted = Color(0xFF58677B);
 const adminSuccess = Color(0xFF00845F);
 const adminWarning = Color(0xFFAA5600);
 
-class AdminPageHeader extends StatelessWidget {
+class AdminPageHeader extends ConsumerWidget {
   const AdminPageHeader({
     required this.title,
     required this.subtitle,
@@ -25,7 +28,9 @@ class AdminPageHeader extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(authControllerProvider).asData?.value;
+    final name = session?.name ?? '';
     return Container(
       width: double.infinity,
       color: adminPrimary,
@@ -46,6 +51,18 @@ class AdminPageHeader extends StatelessWidget {
                 ),
               ),
               ?action,
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Edit profile',
+                onPressed: () => context.push<void>('/profile'),
+                icon: ProfileAvatar(
+                  name: name,
+                  imageUrl: session?.avatarUrl,
+                  radius: 18,
+                  backgroundColor: Colors.white,
+                  foregroundColor: adminPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 4),

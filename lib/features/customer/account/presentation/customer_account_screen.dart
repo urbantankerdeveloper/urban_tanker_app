@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
 
 class CustomerAccountScreen extends ConsumerWidget {
@@ -30,10 +31,12 @@ class CustomerAccountScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(18),
         children: [
           const SizedBox(height: 12),
-          const CircleAvatar(
+          ProfileAvatar(
+            name: session?.name ?? '',
+            imageUrl: session?.avatarUrl,
             radius: 34,
             backgroundColor: AppColors.teal50,
-            child: Icon(Icons.person_outline, color: AppColors.aqua, size: 34),
+            foregroundColor: AppColors.aqua,
           ),
           const SizedBox(height: 12),
           Text(
@@ -50,6 +53,12 @@ class CustomerAccountScreen extends ConsumerWidget {
               style: const TextStyle(color: AppColors.muted),
             ),
           ],
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: () => context.push<void>('/profile'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Edit profile'),
+          ),
           const SizedBox(height: 24),
           _AccountRow(
             icon: Icons.receipt_long_outlined,

@@ -38,7 +38,10 @@ import '../features/auth/presentation/admin_mfa_screen.dart';
 import '../features/auth/presentation/email_password_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
 import '../features/auth/presentation/mpin_screen.dart';
+import '../features/auth/presentation/signup_screen.dart';
+import '../features/auth/presentation/role_picker_screen.dart';
 import '../features/vendor/fleet/presentation/vendor_dashboard_screen.dart';
+import '../features/profile/presentation/account_profile_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshListenable = _AuthRouterRefresh(ref);
@@ -54,7 +57,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return location.startsWith('/auth') ? null : '/auth/customer';
       }
 
-      if ((location.startsWith('/auth') && location != '/auth/mpin') ||
+      if ((location.startsWith('/auth') &&
+              location != '/auth/mpin' &&
+              location != '/auth/role-picker') ||
           location == '/') {
         return session.role == UserRole.admin
             ? '/admin/home'
@@ -113,6 +118,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const EmailPasswordScreen(),
       ),
       GoRoute(
+        path: '/auth/signup',
+        builder: (context, state) => const SignupScreen(),
+      ),
+      GoRoute(
+        path: '/auth/role-picker',
+        builder: (context, state) => const RolePickerScreen(),
+      ),
+      GoRoute(
         path: '/auth/admin-mfa',
         builder: (context, state) {
           final challenge = state.extra;
@@ -163,13 +176,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           };
         },
       ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const AccountProfileScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) =>
             AdminShellScreen(location: state.matchedLocation, child: child),
         routes: [
           GoRoute(
             path: '/admin/home',
-            builder: (context, state) => const AdminDashboardScreen(),
+            builder: (context, state) {
+              final session = ref.read(authControllerProvider).asData?.value;
+              if (session?.adminRole == null) {
+                return const AdminWorkspaceScreen(
+                  title: 'Admin account',
+                  description:
+                      'Your account is ready, but administrative permissions have not been assigned.',
+                );
+              }
+              return const AdminDashboardScreen();
+            },
           ),
           GoRoute(
             path: '/admin/live-map',

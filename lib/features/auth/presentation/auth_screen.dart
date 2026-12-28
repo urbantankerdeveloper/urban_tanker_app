@@ -329,6 +329,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
             child: const Text('Continue with email or username'),
           ),
+          TextButton(
+            onPressed: () => context.go('/auth/signup'),
+            child: const Text('Create an account'),
+          ),
           const SizedBox(height: 16),
           _featureStrip(context),
           const SizedBox(height: 18),
@@ -412,6 +416,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             ),
             child: const Text('Continue with email or username'),
           ),
+          TextButton(
+            onPressed: () => context.go('/auth/signup'),
+            child: const Text('Create an account'),
+          ),
           const SizedBox(height: 14),
           _terms(context, partner: true),
         ],
@@ -477,6 +485,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               ),
               style: TextButton.styleFrom(foregroundColor: tokens.primary),
               child: const Text('Sign in with email or username'),
+            ),
+          ),
+          Center(
+            child: TextButton(
+              onPressed: () => context.go('/auth/signup'),
+              style: TextButton.styleFrom(foregroundColor: tokens.primary),
+              child: const Text('Create an account'),
             ),
           ),
           const SizedBox(height: 8),

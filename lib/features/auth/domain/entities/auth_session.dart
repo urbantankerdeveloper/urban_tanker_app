@@ -35,6 +35,7 @@ AdminRole? adminRoleFromBackend(Object? value) => switch (value) {
 
 bool canAccessAdminRoute(AdminRole? role, String location) {
   if (location == '/admin/forbidden' || location == '/admin/home') return true;
+  if (role == null) return false;
   if (location.startsWith('/admin/bookings') ||
       location.startsWith('/admin/partners') ||
       location.startsWith('/admin/live-map') ||
@@ -74,6 +75,9 @@ class AuthSession {
     this.userId,
     this.name,
     this.email,
+    this.phone,
+    this.avatarUrl,
+    this.roles = const [],
   });
 
   final UserRole role;
@@ -82,4 +86,26 @@ class AuthSession {
   final String? userId;
   final String? name;
   final String? email;
+  final String? phone;
+  final String? avatarUrl;
+  final List<UserRole> roles;
+
+  AuthSession copyWith({
+    UserRole? role,
+    List<UserRole>? roles,
+    String? name,
+    String? email,
+    String? phone,
+    String? avatarUrl,
+  }) => AuthSession(
+    role: role ?? this.role,
+    method: method,
+    adminRole: adminRole,
+    userId: userId,
+    name: name ?? this.name,
+    email: email ?? this.email,
+    phone: phone ?? this.phone,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+    roles: roles ?? this.roles,
+  );
 }
