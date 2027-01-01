@@ -21,6 +21,7 @@ $values = @(
   "API_BASE_URL=$($settings['API_BASE_URL'])"
   "SOCKET_BASE_URL=$($settings['SOCKET_BASE_URL'])"
   "GOOGLE_MAPS_API_KEY=$mapsKey"
+  "OSM_TILE_URL=$($settings['OSM_TILE_URL'])"
   "ONESIGNAL_APP_ID=$($settings['ONESIGNAL_APP_ID'])"
   "MOCK_AUTH=$($settings['MOCK_AUTH'])"
 )

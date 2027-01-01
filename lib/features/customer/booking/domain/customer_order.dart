@@ -6,6 +6,7 @@ class CustomerOrder {
     required this.location,
     required this.amountPaise,
     required this.status,
+    this.driverAssigned = false,
     this.scheduledFor,
   });
 
@@ -15,6 +16,7 @@ class CustomerOrder {
   final String location;
   final int amountPaise;
   final String status;
+  final bool driverAssigned;
   final DateTime? scheduledFor;
 
   factory CustomerOrder.fromJson(Map<String, Object?> json) {
@@ -24,6 +26,7 @@ class CustomerOrder {
     final location = json['address_text'];
     final status = json['status'];
     final amount = json['quoted_amount_paise'];
+    final driverAssigned = json['driver_assigned'];
     if (id is! String ||
         reference is! String ||
         serviceCode is! String ||
@@ -41,6 +44,7 @@ class CustomerOrder {
       location: location,
       amountPaise: amount.toInt(),
       status: status,
+      driverAssigned: driverAssigned == true,
       scheduledFor: scheduled is String ? DateTime.tryParse(scheduled) : null,
     );
   }

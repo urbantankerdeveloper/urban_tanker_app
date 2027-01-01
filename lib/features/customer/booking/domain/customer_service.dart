@@ -231,6 +231,9 @@ class CustomerTracking {
     this.customerLongitude,
     this.vehicle,
     this.driver,
+    this.driverPhone,
+    this.eta,
+    this.driverAssigned = false,
   });
 
   final String orderId;
@@ -242,11 +245,15 @@ class CustomerTracking {
   final double? customerLongitude;
   final String? vehicle;
   final String? driver;
+  final String? driverPhone;
+  final String? eta;
+  final bool driverAssigned;
 
   factory CustomerTracking.fromJson(Map<String, Object?> json) {
     final orderId = json['orderId'];
     final status = json['status'];
     final available = json['trackingAvailable'];
+    final driverAssigned = json['driverAssigned'];
     if (orderId is! String || status is! String || available is! bool) {
       throw const FormatException('Tracking response is invalid.');
     }
@@ -269,6 +276,9 @@ class CustomerTracking {
       customerLongitude: coordinate('customerLongitude'),
       vehicle: text('vehicle'),
       driver: text('driver'),
+      driverPhone: text('driverPhone'),
+      eta: text('eta'),
+      driverAssigned: driverAssigned == true,
     );
   }
 }

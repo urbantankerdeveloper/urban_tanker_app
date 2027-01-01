@@ -53,14 +53,13 @@ class AppMapPolyline {
 }
 
 class AppMapCamera {
-  const AppMapCamera({
-    required this.center,
-    this.zoom = 5.2,
-  });
+  const AppMapCamera({required this.center, this.zoom = 5.2});
 
   final AppMapPoint center;
   final double zoom;
 }
+
+enum AppMapProvider { openStreetMap, google }
 
 class AppMapController {
   google.GoogleMapController? _googleController;
@@ -68,6 +67,12 @@ class AppMapController {
 
   void _attachGoogle(google.GoogleMapController controller) {
     _googleController = controller;
+    _osmController = null;
+  }
+
+  void _attachOsm(osm.MapController controller) {
+    _osmController = controller;
+    _googleController = null;
   }
 
   Future<void> moveTo(AppMapPoint point, {double? zoom}) async {
@@ -92,15 +97,17 @@ class AppMap extends ConsumerStatefulWidget {
   const AppMap({
     super.key,
     required this.initialCamera,
+    this.provider = AppMapProvider.openStreetMap,
     this.controller,
     this.markers = const [],
     this.polylines = const [],
     this.style,
     this.myLocationEnabled = false,
-    this.showMapSwitch = true,
+    this.showMapSwitch = false,
   });
 
   final AppMapCamera initialCamera;
+  final AppMapProvider provider;
   final AppMapController? controller;
   final List<AppMapMarker> markers;
   final List<AppMapPolyline> polylines;
@@ -122,7 +129,9 @@ class _AppMapState extends ConsumerState<AppMap> {
   void initState() {
     super.initState();
     final config = ref.read(appConfigProvider);
-    _useOsm = config.mapProvider == 'osm' || config.googleMapsApiKey.isEmpty;
+    _useOsm =
+        widget.provider == AppMapProvider.openStreetMap ||
+        config.googleMapsApiKey.isEmpty;
     if (!_useOsm) {
       _fallbackTimer = Timer(const Duration(seconds: 8), () {
         if (!mounted || _googleCreated) return;
@@ -137,7 +146,10 @@ class _AppMapState extends ConsumerState<AppMap> {
     if (oldWidget.initialCamera != widget.initialCamera) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        widget.controller?.moveTo(widget.initialCamera.center, zoom: widget.initialCamera.zoom);
+        widget.controller?.moveTo(
+          widget.initialCamera.center,
+          zoom: widget.initialCamera.zoom,
+        );
       });
     }
   }
@@ -154,11 +166,6 @@ class _AppMapState extends ConsumerState<AppMap> {
     _useOsm = true;
   });
 
-  void _switchToGoogle() => setState(() {
-    _useOsm = false;
-    _googleCreated = false;
-  });
-
   @override
   Widget build(BuildContext context) {
     final config = ref.watch(appConfigProvider);
@@ -172,12 +179,24 @@ class _AppMapState extends ConsumerState<AppMap> {
                 widget.initialCamera.center.longitude,
               ),
               initialZoom: widget.initialCamera.zoom,
+              onMapReady: () => widget.controller?._attachOsm(_osmController),
             ),
             children: [
-              osm.TileLayer(
-                urlTemplate: tileUrl,
-                userAgentPackageName: 'in.urbantanker.urban_tanker_app',
-              ),
+              if (tileUrl.isNotEmpty)
+                osm.TileLayer(
+                  urlTemplate: tileUrl,
+                  userAgentPackageName: 'in.urbantanker.urban_tanker_app',
+                ),
+              if (tileUrl.isEmpty)
+                const Center(
+                  child: ColoredBox(
+                    color: Color(0xFFF1F5F9),
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('Configure OSM_TILE_URL to load map tiles.'),
+                    ),
+                  ),
+                ),
               osm.PolylineLayer(
                 polylines: widget.polylines
                     .map(
@@ -269,22 +288,20 @@ class _AppMapState extends ConsumerState<AppMap> {
     return Stack(
       children: [
         map,
-        if (!_useOsm && widget.showMapSwitch)
+        if (widget.provider == AppMapProvider.google &&
+            !_useOsm &&
+            widget.showMapSwitch)
           Positioned(
             left: 12,
             bottom: 12,
             child: TextButton(
               onPressed: _switchToOsm,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               child: const Text('Map not loading?'),
-            ),
-          ),
-        if (_useOsm && config.googleMapsApiKey.isNotEmpty && widget.showMapSwitch)
-          Positioned(
-            right: 12,
-            bottom: 12,
-            child: TextButton(
-              onPressed: _switchToGoogle,
-              child: const Text('Use Google Map'),
             ),
           ),
       ],

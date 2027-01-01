@@ -28,4 +28,20 @@ MOCK_AUTH=true
 
     expect(AppConfig.fromEnvironment().apiBaseUrl, 'http://localhost:8080/api');
   });
+
+  test('uses configured OSM tiles and does not use public tiles in production', () {
+    dotenv.loadFromString(
+      envString: '''
+APP_ENV=production
+OSM_TILE_URL=https://tiles.example.test/{z}/{x}/{y}.png
+''',
+    );
+    expect(
+      AppConfig.fromEnvironment().osmTileUrl,
+      'https://tiles.example.test/{z}/{x}/{y}.png',
+    );
+
+    dotenv.loadFromString(envString: 'APP_ENV=production\nOSM_TILE_URL=\n');
+    expect(AppConfig.fromEnvironment().osmTileUrl, isEmpty);
+  });
 }

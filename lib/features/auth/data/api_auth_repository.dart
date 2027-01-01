@@ -45,7 +45,9 @@ class ApiAuthRepository implements AuthRepository {
       final response = await dio.post<Object?>(
         '/auth/login',
         data: {
-          if (credential.contains('@'))
+          if (RegExp(r'^\d{10}$').hasMatch(credential))
+            'phone': credential
+          else if (credential.contains('@'))
             'email': credential
           else
             'username': credential,

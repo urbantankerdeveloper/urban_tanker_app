@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
@@ -54,6 +55,7 @@ class _CustomerTrackingScreenState
   bool _requestingOtp = false;
   bool _submittingRating = false;
   bool _otpHidden = false;
+  bool _trackingEnded = false;
 
   @override
   void initState() {
@@ -69,17 +71,28 @@ class _CustomerTrackingScreenState
 
   @override
   void dispose() {
-    _refreshTimer?.cancel();
-    if (_socket?.connected == true) {
-      _socket?.emit('booking:leave', widget.bookingId);
-    }
-    _socket?.disconnect();
-    _socket?.dispose();
+    _stopLiveUpdates();
     _reviewController.dispose();
     super.dispose();
   }
 
+  void _stopLiveUpdates() {
+    _trackingEnded = true;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    final socket = _socket;
+    _socket = null;
+    if (socket == null) return;
+    if (socket.connected) socket.emit('booking:leave', widget.bookingId);
+    socket
+      ..off('booking.updated')
+      ..off('booking.location.updated')
+      ..disconnect()
+      ..dispose();
+  }
+
   Future<void> _connectLiveUpdates() async {
+    if (_trackingEnded) return;
     final socketUrl = ref.read(appConfigProvider).socketBaseUrl;
     if (socketUrl.isEmpty) return;
     final token = await ref.read(sessionTokenStoreProvider).readAccessToken();
@@ -106,7 +119,7 @@ class _CustomerTrackingScreenState
   }
 
   Future<void> _refreshTracking() async {
-    if (_fetching) return;
+    if (_fetching || _trackingEnded) return;
     _fetching = true;
     try {
       final tracking = await ref
@@ -118,6 +131,9 @@ class _CustomerTrackingScreenState
         _error = null;
         _loading = false;
       });
+      if (tracking.status == 'delivered' || tracking.status == 'cancelled') {
+        _stopLiveUpdates();
+      }
       await _moveMap(tracking);
     } on CustomerRequestException catch (error) {
       if (!mounted) return;
@@ -137,7 +153,8 @@ class _CustomerTrackingScreenState
   }
 
   Future<void> _moveMap(CustomerTracking tracking) async {
-    if (!tracking.trackingAvailable ||
+    if (!{'en_route', 'arrived'}.contains(tracking.status) ||
+        !tracking.trackingAvailable ||
         tracking.latitude == null ||
         tracking.longitude == null) {
       return;
@@ -240,67 +257,72 @@ class _CustomerTrackingScreenState
           : ListView(
               padding: EdgeInsets.zero,
               children: [
-                SizedBox(
-                  height: 300,
-                  child: FutureBuilder<String>(
-                    future: _mapStyle,
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const _TrackingMapMessage();
-                      }
-                      final target =
-                          tracking.trackingAvailable &&
-                              tracking.latitude != null &&
-                              tracking.longitude != null
-                          ? AppMapPoint(tracking.latitude!, tracking.longitude!)
-                          : tracking.customerLatitude != null &&
-                                tracking.customerLongitude != null
-                          ? AppMapPoint(
-                              tracking.customerLatitude!,
-                              tracking.customerLongitude!,
-                            )
-                          : const AppMapPoint(20.5937, 78.9629);
+                if (tracking.driverAssigned &&
+                    {'en_route', 'arrived'}.contains(tracking.status))
+                  SizedBox(
+                    height: 300,
+                    child: FutureBuilder<String>(
+                      future: _mapStyle,
+                      builder: (context, snapshot) {
+                        final hasDriverLocation =
+                            tracking.trackingAvailable &&
+                            tracking.latitude != null &&
+                            tracking.longitude != null;
+                        final hasCustomerLocation =
+                            tracking.customerLatitude != null &&
+                            tracking.customerLongitude != null;
+                        if (!hasDriverLocation && !hasCustomerLocation) {
+                          return const _TrackingMapMessage();
+                        }
+                        final target = hasDriverLocation
+                            ? AppMapPoint(
+                                tracking.latitude!,
+                                tracking.longitude!,
+                              )
+                            : AppMapPoint(
+                                tracking.customerLatitude!,
+                                tracking.customerLongitude!,
+                              );
                       final markers = <AppMapMarker>[];
-                      if (tracking.trackingAvailable &&
-                          tracking.latitude != null &&
-                          tracking.longitude != null) {
-                        markers.add(
-                          AppMapMarker(
-                            id: 'delivery-partner',
-                            point: AppMapPoint(
-                              tracking.latitude!,
-                              tracking.longitude!,
+                        if (hasDriverLocation) {
+                          markers.add(
+                            AppMapMarker(
+                              id: 'delivery-partner',
+                              point: AppMapPoint(
+                                tracking.latitude!,
+                                tracking.longitude!,
+                              ),
+                              color: AppColors.aqua,
+                              title: tracking.driver ?? 'Delivery partner',
+                              subtitle: tracking.vehicle,
                             ),
-                            color: AppColors.aqua,
-                            title: tracking.driver ?? 'Delivery partner',
-                            subtitle: tracking.vehicle,
-                          ),
-                        );
-                      }
-                      if (tracking.customerLatitude != null &&
-                          tracking.customerLongitude != null) {
-                        markers.add(
-                          AppMapMarker(
-                            id: 'delivery-site',
-                            point: AppMapPoint(
-                              tracking.customerLatitude!,
-                              tracking.customerLongitude!,
+                          );
+                        }
+                        if (hasCustomerLocation) {
+                          markers.add(
+                            AppMapMarker(
+                              id: 'delivery-site',
+                              point: AppMapPoint(
+                                tracking.customerLatitude!,
+                                tracking.customerLongitude!,
+                              ),
+                              color: AppColors.teal700,
+                              title: 'Delivery site',
                             ),
-                            color: AppColors.teal700,
-                            title: 'Delivery site',
+                          );
+                        }
+                        return AppMap(
+                          provider: AppMapProvider.google,
+                          showMapSwitch: true,
+                          initialCamera: AppMapCamera(
+                            center: target,
+                            zoom: hasDriverLocation ? 14 : 11,
                           ),
+                          controller: _mapController,
+                          style: snapshot.data,
+                          markers: markers,
                         );
-                      }
-                      return AppMap(
-                        initialCamera: AppMapCamera(
-                          center: target,
-                          zoom: tracking.trackingAvailable ? 14 : 11,
-                        ),
-                        controller: _mapController,
-                        style: snapshot.data,
-                        markers: markers,
-                      );
-                    },
+                      },
                   ),
                 ),
                 Padding(
@@ -312,10 +334,9 @@ class _CustomerTrackingScreenState
                       const SizedBox(height: 18),
                       _ProgressTimeline(status: tracking.status),
                       const SizedBox(height: 20),
-                      if (tracking.trackingAvailable)
-                        _DriverCard(tracking: tracking)
-                      else
-                        const _LocationPendingCard(),
+                      if (tracking.driverAssigned &&
+                          !{'delivered', 'cancelled'}.contains(tracking.status))
+                        _DriverCard(tracking: tracking),
                       if (tracking.status == 'arrived') ...[
                         const SizedBox(height: 18),
                         _DeliveryOtpCard(
@@ -650,6 +671,16 @@ class _DriverCard extends StatelessWidget {
                       fontFamily: 'IBMPlexMono',
                     ),
                   ),
+                if (tracking.driverPhone != null)
+                  Text(
+                    tracking.driverPhone!,
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
+                if (tracking.eta != null)
+                  Text(
+                    'ETA: ${_formatEta(tracking.eta)}',
+                    style: const TextStyle(color: AppColors.muted),
+                  ),
               ],
             ),
           ),
@@ -668,20 +699,6 @@ class _DriverCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _LocationPendingCard extends StatelessWidget {
-  const _LocationPendingCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return const ListTile(
-      leading: Icon(Icons.location_searching, color: AppColors.aqua),
-      title: Text('Live location will appear here'),
-      subtitle: Text('The vendor has not shared a current vehicle location.'),
-      tileColor: AppColors.paper,
     );
   }
 }
@@ -948,7 +965,7 @@ class _TrackingMapMessage extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'Map is unavailable. Configure your Google Maps key to view the route.',
+            'Waiting for the delivery partner\'s live location.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted),
           ),
@@ -956,6 +973,14 @@ class _TrackingMapMessage extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatEta(String? value) {
+  if (value == null || value.isEmpty) return 'To be confirmed';
+  final date = DateTime.tryParse(value);
+  return date == null
+      ? value
+      : DateFormat('EEE, d MMM, h:mm a').format(date.toLocal());
 }
 
 class _TrackingError extends StatelessWidget {

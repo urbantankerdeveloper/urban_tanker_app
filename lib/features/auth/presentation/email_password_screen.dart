@@ -24,6 +24,7 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
+  String? _signInError;
   String? _emailVerificationChallengeId;
   String? _emailVerificationError;
   bool _emailVerificationRequired = false;
@@ -41,7 +42,10 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
-    setState(() => _emailVerificationRequired = false);
+    setState(() {
+      _emailVerificationRequired = false;
+      _signInError = null;
+    });
     AuthResult result;
     try {
       result = await ref
@@ -53,9 +57,15 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
     } on EmailVerificationRequiredException {
       if (mounted) setState(() => _emailVerificationRequired = true);
       return;
-    } on AuthException {
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _signInError = error.message);
       return;
     } on Exception {
+      if (mounted) {
+        setState(
+          () => _signInError = 'Unable to reach the sign-in service. Check your connection and try again.',
+        );
+      }
       return;
     }
     if (!mounted) return;
@@ -157,7 +167,6 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
-    final error = authState.error;
     const fontFamily = 'Manrope';
     final theme = Theme.of(context);
     final scopedTheme = theme.copyWith(
@@ -201,6 +210,7 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       onChanged: (_) => setState(() {
+                        _signInError = null;
                         _emailVerificationChallengeId = null;
                         _emailVerificationError = null;
                       }),
@@ -219,12 +229,10 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
                           ? 'Enter your password.'
                           : null,
                     ),
-                    if (error != null) ...[
+                    if (_signInError != null) ...[
                       const SizedBox(height: 12),
                       Text(
-                        error is AuthException
-                            ? error.message
-                            : 'Unable to sign in. Try again.',
+                        _signInError!,
                         style: const TextStyle(color: AppColors.coralStrong),
                       ),
                     ],

@@ -5,9 +5,7 @@ import 'package:geocoding/geocoding.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/config/app_config.dart';
 import '../../../../core/maps/app_map.dart';
-import '../../../../core/maps/map_style_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
@@ -40,10 +38,6 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
 
   Future<void> _showCurrentLocation() async {
     if (_isLocating) return;
-    if (ref.read(appConfigProvider).googleMapsApiKey.isEmpty) {
-      _showMessage('Add a Google Maps API key to use map location.');
-      return;
-    }
     setState(() => _isLocating = true);
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
@@ -117,18 +111,11 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             left: 0,
             right: 0,
             height: mapHeight,
-            child: ref
-                .watch(mapStyleProvider)
-                .when(
-                  loading: () => const _MapConfigurationMessage(),
-                  error: (_, _) => const _MapConfigurationMessage(),
-                  data: (mapStyle) => AppMap(
-                    initialCamera: _defaultCamera,
-                    controller: _mapController,
-                    style: mapStyle,
-                    myLocationEnabled: _hasLocationPermission,
-                  ),
-                ),
+            child: AppMap(
+              initialCamera: _defaultCamera,
+              controller: _mapController,
+              myLocationEnabled: _hasLocationPermission,
+            ),
           ),
           SafeArea(
             child: Padding(
@@ -541,17 +528,20 @@ class _ActiveBookingCard extends StatelessWidget {
               ],
             ),
           ),
-          FilledButton(
-            onPressed: () => contextPushTracking(context, order),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              minimumSize: const Size(96, 56),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
+          if (order.driverAssigned &&
+              order.status != 'delivered' &&
+              order.status != 'cancelled')
+            FilledButton(
+              onPressed: () => contextPushTracking(context, order),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                minimumSize: const Size(96, 56),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
               ),
+              child: const Text('Track'),
             ),
-            child: const Text('Track'),
-          ),
         ],
       ),
     );
@@ -680,29 +670,6 @@ class _HowItWorksRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _MapConfigurationMessage extends StatelessWidget {
-  const _MapConfigurationMessage();
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'Add a Google Maps API key to show the map.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -15,6 +15,7 @@ import '../../../../core/widgets/primary_button.dart';
 import '../domain/customer_repository.dart';
 import '../domain/customer_saved_address.dart';
 import '../domain/customer_service.dart';
+import 'customer_payment_options.dart';
 import 'customer_repository_provider.dart';
 
 class CustomerBookingScreen extends ConsumerStatefulWidget {
@@ -445,6 +446,23 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       setState(() => _error = 'Review the current price before booking.');
       return;
     }
+    final paymentOptions = ref
+        .read(customerPaymentOptionsProvider)
+        .asData
+        ?.value;
+    if (paymentOptions == null) {
+      setState(
+        () => _error = 'Payment options could not be loaded. Try again.',
+      );
+      return;
+    }
+    if (!paymentOptions.allows(_paymentMethod)) {
+      setState(
+        () => _error =
+            'That payment method is no longer available. Choose another.',
+      );
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -497,6 +515,15 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final paymentOptions = ref.watch(customerPaymentOptionsProvider);
+    ref.listen(customerPaymentOptionsProvider, (previous, next) {
+      final options = next.asData?.value;
+      if (options == null || options.allows(_paymentMethod)) return;
+      final preferredMethod = options.preferredMethod;
+      if (preferredMethod != null && mounted) {
+        setState(() => _paymentMethod = preferredMethod);
+      }
+    });
     final services = ref.watch(customerServicesProvider);
     return Scaffold(
       appBar: AppBar(
@@ -561,7 +588,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
                   else if (_step == 1)
                     _detailsStep()
                   else if (_step == 2)
-                    _verificationStep()
+                    _verificationStep(paymentOptions)
                   else
                     _reviewStep(),
                   if (_error != null) ...[
@@ -879,7 +906,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
     );
   }
 
-  Widget _verificationStep() {
+  Widget _verificationStep(AsyncValue<CustomerPaymentOptions> paymentOptions) {
     if (_loadingPhoneStatus) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -940,25 +967,57 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
-        RadioGroup<String>(
-          groupValue: _paymentMethod,
-          onChanged: (value) {
-            if (value != null) setState(() => _paymentMethod = value);
-          },
-          child: const Column(
+        paymentOptions.when(
+          loading: () => const LinearProgressIndicator(),
+          error: (_, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              RadioListTile<String>(
-                value: 'gateway',
-                title: Text('Pay online'),
-                subtitle: Text('Secure payment powered by Razorpay'),
+              const Text(
+                'Payment options could not be loaded. Try again.',
+                style: TextStyle(color: AppColors.coralStrong),
               ),
-              RadioListTile<String>(
-                value: 'cod',
-                title: Text('Cash on delivery'),
-                subtitle: Text('Pay when the tanker arrives'),
+              TextButton(
+                onPressed: () => ref.invalidate(customerPaymentOptionsProvider),
+                child: const Text('Retry'),
               ),
             ],
           ),
+          data: (options) {
+            if (options.preferredMethod == null) {
+              return const Text(
+                'No payment methods are currently available.',
+                style: TextStyle(color: AppColors.coralStrong),
+              );
+            }
+            return RadioGroup<String>(
+              groupValue: _paymentMethod,
+              onChanged: (value) {
+                if (value != null) setState(() => _paymentMethod = value);
+              },
+              child: Column(
+                children: [
+                  if (options.onlineEnabled)
+                    const RadioListTile<String>(
+                      value: 'gateway',
+                      title: Text('Pay online'),
+                      subtitle: Text('Secure payment powered by Razorpay'),
+                    ),
+                  if (options.walletEnabled)
+                    const RadioListTile<String>(
+                      value: 'wallet',
+                      title: Text('Urban Tanker wallet'),
+                      subtitle: Text('Pay using your available balance'),
+                    ),
+                  if (options.codEnabled)
+                    const RadioListTile<String>(
+                      value: 'cod',
+                      title: Text('Cash on delivery'),
+                      subtitle: Text('Pay when the tanker arrives'),
+                    ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );

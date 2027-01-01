@@ -10,6 +10,36 @@ import 'package:urban_tanker_app/features/auth/domain/auth_repository.dart';
 import 'package:urban_tanker_app/features/auth/domain/entities/auth_session.dart';
 
 void main() {
+  test('sends a mobile number in the phone login field', () async {
+    final requests = <RequestOptions>[];
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example'))
+      ..httpClientAdapter = _StubAdapter((request) {
+        requests.add(request);
+        return _jsonResponse({
+          'accessToken': 'access',
+          'refreshToken': 'refresh',
+          'user': {
+            'id': 'user-1',
+            'name': 'A Customer',
+            'role': 'customer',
+            'roles': ['customer'],
+          },
+        });
+      });
+    final repository = ApiAuthRepository(dio: dio, tokens: _MemoryTokenStore());
+
+    await repository.signInWithPassword(
+      identifier: '9876543210',
+      password: 'password8',
+    );
+
+    expect(requests.single.path, '/auth/login');
+    expect(requests.single.data, {
+      'phone': '9876543210',
+      'password': 'password8',
+    });
+  });
+
   test('sign-in reports when an account must verify email first', () async {
     final dio = Dio(BaseOptions(baseUrl: 'https://api.example'))
       ..httpClientAdapter = _StubAdapter(

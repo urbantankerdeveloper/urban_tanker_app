@@ -61,10 +61,9 @@ void main() {
     expect(find.byType(SplashScreen), findsNothing);
   });
 
-  testWidgets('retry shows a new timeout if session restore hangs again', (
+  testWidgets('automatically opens sign-in if session restore hangs', (
     tester,
   ) async {
-    final retryState = _RetryState();
     final router = GoRouter(
       initialLocation: '/splash',
       routes: [
@@ -80,29 +79,18 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          authControllerProvider.overrideWith(
-            () => _RetryableSplashAuthController(retryState),
-          ),
+          authControllerProvider.overrideWith(_HangingSplashAuthController.new),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('We could not restore your session.'), findsOneWidget);
-
-    await tester.tap(find.text('Retry'));
-    await tester.pump();
-    expect(find.text('Urban Tanker'), findsOneWidget);
-
     await tester.pump(const Duration(seconds: 5));
-    expect(find.text('We could not restore your session.'), findsOneWidget);
-
-    retryState.nextSession.complete(null);
     await tester.pumpAndSettle();
+
     expect(find.text('Signed out'), findsOneWidget);
   });
 
-  testWidgets('can continue to sign in after session restore fails', (
+  testWidgets('automatically opens sign-in after session restore fails', (
     tester,
   ) async {
     final router = _splashRouter();
@@ -116,12 +104,11 @@ void main() {
       ),
     );
     addTearDown(router.dispose);
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Go to sign in'));
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.pumpAndSettle();
 
     expect(find.text('Signed out'), findsOneWidget);
+    expect(find.text('Go to sign in'), findsNothing);
   });
 }
 
@@ -130,24 +117,9 @@ class _SplashAuthController extends AuthController {
   Future<AuthSession?> build() async => null;
 }
 
-class _RetryState {
-  var attempts = 0;
-  final nextSession = Completer<AuthSession?>();
-}
-
-class _RetryableSplashAuthController extends AuthController {
-  _RetryableSplashAuthController(this.retryState);
-
-  final _RetryState retryState;
-
+class _HangingSplashAuthController extends AuthController {
   @override
-  Future<AuthSession?> build() async {
-    retryState.attempts++;
-    if (retryState.attempts == 1) {
-      throw StateError('Session restore failed.');
-    }
-    return retryState.nextSession.future;
-  }
+  Future<AuthSession?> build() => Completer<AuthSession?>().future;
 }
 
 class _FailedSplashAuthController extends AuthController {

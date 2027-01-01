@@ -14,6 +14,7 @@ void main() {
           apiBaseUrl: 'https://api.example.test/api',
           socketBaseUrl: '',
           googleMapsApiKey: '',
+          osmTileUrl: '',
           oneSignalAppId: '',
           mockAuthEnabled: true,
         ),
