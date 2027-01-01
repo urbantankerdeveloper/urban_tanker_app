@@ -398,7 +398,7 @@ class _SettingsSwitchRow extends StatelessWidget {
           Switch.adaptive(
             value: false,
             onChanged: enabled ? (_) {} : null,
-            activeColor: const Color(0xFF047857),
+            activeThumbColor: const Color(0xFF047857),
           ),
         ],
       ),

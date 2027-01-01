@@ -43,7 +43,17 @@ void main() {
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Payments and refunds'), findsOneWidget);
     expect(find.text('Tanker pricing'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Biometric unlock'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Biometric unlock'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Log out'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Log out'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -98,6 +108,11 @@ void main() {
       'Admin users and roles',
       'Biometric unlock',
     ]) {
+      await tester.scrollUntilVisible(
+        find.text(title),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text(title), findsOneWidget);
     }
     expect(tester.takeException(), isNull);

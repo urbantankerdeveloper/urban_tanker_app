@@ -1,0 +1,4 @@
+storeFile=/absolute/path/to/urban-tanker-release.jks
+storePassword=replace-with-store-password
+keyAlias=urban-tanker-release
+keyPassword=replace-with-key-password
