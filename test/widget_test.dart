@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:urban_tanker_app/core/config/app_config.dart';
+import 'package:urban_tanker_app/core/theme/app_shad_theme.dart';
 import 'package:urban_tanker_app/core/theme/app_theme.dart';
+import 'package:urban_tanker_app/core/widgets/primary_button.dart';
 import 'package:urban_tanker_app/core/theme/partner_theme_tokens.dart';
 import 'package:urban_tanker_app/features/auth/data/mock_auth_repository.dart';
 import 'package:urban_tanker_app/features/auth/domain/entities/auth_session.dart';
@@ -23,11 +26,14 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(MockAuthRepository()),
         ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const AuthScreen(
-            isPartner: true,
-            initialPartnerRole: UserRole.deliveryPartner,
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const AuthScreen(
+              isPartner: true,
+              initialPartnerRole: UserRole.deliveryPartner,
+            ),
           ),
         ),
       ),
@@ -58,10 +64,10 @@ void main() {
 
     expect(find.text('Log in with email or username'), findsOneWidget);
     await tester.enterText(
-      find.byType(TextFormField).at(0),
+      find.byType(ShadInputFormField).at(0),
       'customer@example.com',
     );
-    await tester.enterText(find.byType(TextFormField).at(1), 'password');
+    await tester.enterText(find.byType(ShadInputFormField).at(1), 'password');
     await tester.ensureVisible(find.text('Continue'));
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
@@ -81,11 +87,11 @@ void main() {
   testWidgets('mobile login validates the ten-digit number', (tester) async {
     await pumpUrbanTankerApp(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, '123');
+    await tester.enterText(find.byType(ShadInputFormField).first, '123');
     await tester.pumpAndSettle();
 
-    final sendButton = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Send code  →'),
+    final sendButton = tester.widget<PrimaryButton>(
+      find.widgetWithText(PrimaryButton, 'Send code  →'),
     );
     expect(sendButton.onPressed, isNull);
   });
@@ -93,14 +99,14 @@ void main() {
   testWidgets('customer can verify a mobile OTP', (tester) async {
     await pumpUrbanTankerApp(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, '9876543210');
+    await tester.enterText(find.byType(ShadInputFormField).first, '9876543210');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.textContaining('Send code'));
     await tester.tap(find.textContaining('Send code'));
     await tester.pumpAndSettle();
 
     expect(find.text('Verify your mobile number'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField).last, '123456');
+    await tester.enterText(find.byType(ShadInputFormField).last, '123456');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Verify code'));
     await tester.pumpAndSettle();

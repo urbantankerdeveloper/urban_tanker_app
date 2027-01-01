@@ -49,7 +49,26 @@ void main() {
       );
     });
 
-    test('opens the assigned-order view for driver assignment notifications', () {
+    test(
+      'opens the assigned-order view for driver assignment notifications',
+      () {
+        const session = AuthSession(
+          role: UserRole.deliveryPartner,
+          method: AuthMethod.mobileOtp,
+          userId: 'driver-1',
+        );
+
+        expect(
+          notificationDestinationFor(session, {
+            'eventType': 'driver_order_assigned',
+            'bookingId': 'booking-1',
+          }),
+          '/driver/assigned/booking-1',
+        );
+      },
+    );
+
+    test('supports backend snake_case notification payload keys', () {
       const session = AuthSession(
         role: UserRole.deliveryPartner,
         method: AuthMethod.mobileOtp,
@@ -58,10 +77,10 @@ void main() {
 
       expect(
         notificationDestinationFor(session, {
-          'eventType': 'driver_order_assigned',
-          'bookingId': 'booking-1',
+          'event_type': 'driver_order_offer',
+          'booking_id': 'booking-1',
         }),
-        '/driver/assigned/booking-1',
+        '/driver/request/booking-1',
       );
     });
   });

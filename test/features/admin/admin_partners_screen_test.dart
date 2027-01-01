@@ -1,8 +1,18 @@
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:urban_tanker_app/core/theme/app_shad_theme.dart';
+import 'package:urban_tanker_app/core/storage/session_token_store.dart';
+import 'package:urban_tanker_app/features/auth/domain/auth_repository.dart';
+import 'package:urban_tanker_app/features/auth/domain/entities/admin_mfa_challenge.dart';
+import 'package:urban_tanker_app/features/auth/domain/entities/auth_challenge.dart';
+import 'package:urban_tanker_app/features/auth/domain/entities/auth_result.dart';
+import 'package:urban_tanker_app/features/auth/domain/entities/auth_session.dart';
+import 'package:urban_tanker_app/features/auth/presentation/auth_controller.dart';
 import 'package:urban_tanker_app/features/admin/domain/admin_management.dart';
 import 'package:urban_tanker_app/features/admin/presentation/admin_partners_screen.dart';
 import 'package:urban_tanker_app/features/admin/presentation/admin_partner_creation_dialog.dart';
@@ -81,8 +91,16 @@ void main() {
           adminPartnerUploadPickerProvider.overrideWithValue(
             _TestAdminPartnerUploadPicker(),
           ),
+          authRepositoryProvider.overrideWithValue(_TestAuthRepository()),
+          sessionTokenStoreProvider.overrideWithValue(_TestSessionTokenStore()),
         ],
-        child: const MaterialApp(home: Scaffold(body: AdminPartnersScreen())),
+        child: ShadTheme(
+          data: AppShadTheme.admin,
+          child: MaterialApp(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            home: const Scaffold(body: AdminPartnersScreen()),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -118,6 +136,7 @@ void main() {
       find.byKey(const ValueKey('admin-partner-service-zone')),
       'North Zone',
     );
+    await _verifyPhone(tester);
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
 
@@ -149,8 +168,16 @@ void main() {
           adminPartnerUploadPickerProvider.overrideWithValue(
             _TestAdminPartnerUploadPicker(),
           ),
+          authRepositoryProvider.overrideWithValue(_TestAuthRepository()),
+          sessionTokenStoreProvider.overrideWithValue(_TestSessionTokenStore()),
         ],
-        child: const MaterialApp(home: Scaffold(body: AdminPartnersScreen())),
+        child: ShadTheme(
+          data: AppShadTheme.admin,
+          child: MaterialApp(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            home: const Scaffold(body: AdminPartnersScreen()),
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -172,6 +199,7 @@ void main() {
       find.byKey(const ValueKey('admin-partner-driver-licence')),
       'DL123456',
     );
+    await _verifyPhone(tester);
     await tester.tap(find.text('Create'));
     await tester.pumpAndSettle();
     expect(repository.createdDriver, isNull);
@@ -240,6 +268,23 @@ Future<void> _tapUpload(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _verifyPhone(WidgetTester tester) async {
+  final verify = find.widgetWithText(TextButton, 'Verify');
+  await tester.ensureVisible(verify);
+  await tester.tap(verify);
+  await tester.pump();
+  expect(find.text('Verify mobile number'), findsOneWidget);
+  await tester.pumpAndSettle();
+  final textFields = find.byType(TextField);
+  await tester.enterText(
+    textFields.at(textFields.evaluate().length - 6),
+    '123456',
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Use code'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _openAddDialog(WidgetTester tester, String type) async {
   await tester.drag(find.byType(ListView).first, const Offset(-600, 0));
   await tester.pumpAndSettle();
@@ -247,6 +292,88 @@ Future<void> _openAddDialog(WidgetTester tester, String type) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('Add $type'));
   await tester.pumpAndSettle();
+}
+
+class _TestAuthRepository implements AuthRepository {
+  @override
+  Future<AuthSession?> restoreSession() async => null;
+
+  @override
+  Future<AuthResult> signInWithPassword({
+    required String identifier,
+    required String password,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<SignupResult> signUp({
+    required String name,
+    required String phone,
+    required String email,
+    required String password,
+    required UserRole role,
+    required String phoneChallengeId,
+    required String phoneOtp,
+    String emailChallengeId = '',
+    String emailOtp = '',
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<String> requestSignupEmailOtp({required String email}) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<EmailVerificationResult> verifySignupEmail({
+    required String email,
+    required String challengeId,
+    required String code,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<AuthSession> addRole(UserRole role) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthSession> selectRole(UserRole role) async =>
+      throw UnimplementedError();
+
+  @override
+  Future<AuthChallenge> requestOtp({required String phoneNumber}) async =>
+      AuthChallenge(challengeId: 'phone-challenge', phoneNumber: phoneNumber);
+
+  @override
+  Future<AuthResult> verifyOtp({
+    required String challengeId,
+    required String phoneNumber,
+    required String code,
+    String? name,
+  }) async => const Authenticated(
+    AuthSession(role: UserRole.vendor, method: AuthMethod.mobileOtp),
+  );
+
+  @override
+  Future<AuthSession> verifyAdminMfa({
+    required AdminMfaChallenge challenge,
+    required String code,
+  }) async => throw UnimplementedError();
+
+  @override
+  Future<void> signOut() async {}
+}
+
+class _TestSessionTokenStore extends SessionTokenStore {
+  _TestSessionTokenStore() : super(FlutterSecureStorage());
+
+  @override
+  Future<String?> readAccessToken() async => null;
+
+  @override
+  Future<String?> readRefreshToken() async => null;
+
+  @override
+  Future<void> writeTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {}
 }
 
 class _TestAdminManagementRepository implements AdminManagementRepository {

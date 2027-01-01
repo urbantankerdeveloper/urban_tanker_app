@@ -62,8 +62,11 @@ The helper injects the Maps key for Android and generates the runtime
 configuration used by the app. The APK is written to
 `build\app\outputs\flutter-apk\app-release.apk`. Restrict the key to the Maps
 SDK for Android, package `in.urbantanker.urban_tanker_app`, and the signing
-certificate SHA-1. The current Gradle release build uses the debug signing
-configuration; configure a release keystore before distributing the APK.
+certificate SHA-1. The release build is signed using `android/key.properties`
+or the `ANDROID_KEYSTORE_FILE`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+and `ANDROID_KEY_PASSWORD` environment variables. Keep the keystore and
+passwords outside source control and verify the APK signature before
+distribution.
 
 ## Mobile push notifications
 

@@ -4,11 +4,11 @@ String notificationDestinationFor(
   AuthSession session,
   Map<String, dynamic> data,
 ) {
-  final bookingId = data['bookingId'];
+  final bookingId = data['bookingId'] ?? data['booking_id'];
   if (session.role == UserRole.customer &&
       bookingId is String &&
       bookingId.isNotEmpty) {
-    final reference = data['reference'];
+    final reference = data['reference'] ?? data['booking_reference'];
     return Uri(
       path: '/customer/tracking',
       queryParameters: {
@@ -20,7 +20,8 @@ String notificationDestinationFor(
   if (session.role == UserRole.deliveryPartner &&
       bookingId is String &&
       bookingId.isNotEmpty) {
-    return switch (data['eventType']) {
+    final eventType = data['eventType'] ?? data['event_type'];
+    return switch (eventType) {
       'driver_order_offer' => '/driver/request/$bookingId',
       'driver_order_assigned' => '/driver/assigned/$bookingId',
       _ => '/driver/assigned/$bookingId',

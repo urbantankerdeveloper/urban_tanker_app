@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:urban_tanker_app/core/theme/app_shad_theme.dart';
 import 'package:urban_tanker_app/features/admin/domain/admin_management.dart';
 import 'package:urban_tanker_app/features/admin/presentation/admin_repository_provider.dart';
 import 'package:urban_tanker_app/features/admin/presentation/admin_settings_screen.dart';
@@ -35,7 +37,10 @@ void main() {
             },
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: AdminSettingsScreen())),
+        child: ShadTheme(
+          data: AppShadTheme.admin,
+          child: const MaterialApp(home: Scaffold(body: AdminSettingsScreen())),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -88,7 +93,10 @@ void main() {
             ),
           ),
         ],
-        child: const MaterialApp(home: Scaffold(body: AdminSettingsScreen())),
+        child: ShadTheme(
+          data: AppShadTheme.admin,
+          child: const MaterialApp(home: Scaffold(body: AdminSettingsScreen())),
+        ),
       ),
     );
     await tester.pumpAndSettle();

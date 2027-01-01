@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/profile_avatar.dart';
@@ -119,10 +121,7 @@ class AdminSettingsScreen extends ConsumerWidget {
                       title: 'Admin users and roles',
                       route: '/admin/users',
                     ),
-                    const _SettingsSwitchRow(
-                      title: 'Biometric unlock',
-                      enabled: false,
-                    ),
+                    const _BiometricUnlockSetting(),
                   ],
                 ),
               ] else ...[
@@ -141,14 +140,7 @@ class AdminSettingsScreen extends ConsumerWidget {
                 ],
                 const _SettingsGroupTitle('ACCESS AND SECURITY'),
                 const SizedBox(height: 10),
-                const _SettingsCard(
-                  children: [
-                    _SettingsSwitchRow(
-                      title: 'Biometric unlock',
-                      enabled: false,
-                    ),
-                  ],
-                ),
+                const _SettingsCard(children: [_BiometricUnlockSetting()]),
               ],
               const SizedBox(height: 18),
               OutlinedButton(
@@ -398,6 +390,85 @@ class _SettingsSwitchRow extends StatelessWidget {
           Switch.adaptive(
             value: false,
             onChanged: enabled ? (_) {} : null,
+            activeThumbColor: const Color(0xFF047857),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _BiometricUnlockSetting extends StatefulWidget {
+  const _BiometricUnlockSetting();
+
+  @override
+  State<_BiometricUnlockSetting> createState() =>
+      _BiometricUnlockSettingState();
+}
+
+class _BiometricUnlockSettingState extends State<_BiometricUnlockSetting> {
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'urban_tanker_admin_biometric_unlock';
+  final _localAuth = LocalAuthentication();
+  bool _enabled = false;
+  bool _available = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreference();
+  }
+
+  Future<void> _loadPreference() async {
+    try {
+      final stored = await _storage.read(key: _key);
+      final canAuthenticate =
+          await _localAuth.canCheckBiometrics &&
+          await _localAuth.isDeviceSupported();
+      if (!mounted) return;
+      setState(() {
+        _enabled = stored != 'false';
+        _available = canAuthenticate;
+      });
+    } on PlatformException {
+      if (mounted) setState(() => _available = false);
+    }
+  }
+
+  Future<void> _setEnabled(bool enabled) async {
+    try {
+      await _storage.write(key: _key, value: enabled.toString());
+      if (mounted) setState(() => _enabled = enabled);
+    } on PlatformException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update biometric unlock preference.'),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 44),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Biometric unlock',
+              style: TextStyle(
+                color: Color(0xFF0B3A41),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            value: _enabled,
+            onChanged: _available ? _setEnabled : null,
             activeThumbColor: const Color(0xFF047857),
           ),
         ],

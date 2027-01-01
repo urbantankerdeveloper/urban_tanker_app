@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AppSheet extends StatelessWidget {
   const AppSheet({
@@ -17,11 +16,38 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ShadSheet(
-      title: Text(title),
-      description: description == null ? null : Text(description!),
-      actions: actions,
-      child: content,
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (description != null) ...[
+              const SizedBox(height: 8),
+              Text(description!, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+            const SizedBox(height: 20),
+            Flexible(child: SingleChildScrollView(child: content)),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: actions),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

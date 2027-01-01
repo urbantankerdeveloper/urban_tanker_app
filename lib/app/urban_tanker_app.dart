@@ -21,6 +21,7 @@ class UrbanTankerApp extends ConsumerStatefulWidget {
 
 class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp> {
   ProviderSubscription<String?>? _authUserSubscription;
+  Map<String, dynamic>? _pendingNotificationData;
 
   @override
   void initState() {
@@ -30,7 +31,10 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp> {
     final router = ref.read(appRouterProvider);
     notificationService.onNotificationTap = (data) {
       final session = ref.read(authControllerProvider).asData?.value;
-      if (session == null) return;
+      if (session == null) {
+        _pendingNotificationData = data;
+        return;
+      }
       router.go(notificationDestinationFor(session, data));
     };
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -48,6 +52,14 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp> {
       authControllerProvider.select((state) => state.asData?.value?.userId),
       (previous, next) {
         if (next != null) {
+          final pendingData = _pendingNotificationData;
+          if (pendingData != null) {
+            _pendingNotificationData = null;
+            final session = ref.read(authControllerProvider).asData?.value;
+            if (session != null) {
+              router.go(notificationDestinationFor(session, pendingData));
+            }
+          }
           unawaited(notificationService.identifyUser(next));
           unawaited(realtimeService.connect());
         } else {

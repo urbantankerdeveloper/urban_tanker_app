@@ -32,6 +32,8 @@
 		<string>Your location is shared with the customer while you complete an active delivery, including when the app is in the background.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Choose a photo to use as your Urban Tanker profile picture.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Unlock Urban Tanker securely with Face ID or fingerprint.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>location</string>

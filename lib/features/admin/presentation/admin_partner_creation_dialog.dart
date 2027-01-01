@@ -346,10 +346,7 @@ class _AdminPartnerCreationDialogState
       obscureText: true,
       validator: _passwordValidator,
     ),
-    _verifiedPhoneField(
-      keyName: 'contact-phone',
-      label: 'Contact phone',
-    ),
+    _verifiedPhoneField(keyName: 'contact-phone', label: 'Contact phone'),
     _field(
       'business-name',
       'Business name',
@@ -381,10 +378,7 @@ class _AdminPartnerCreationDialogState
       _nameController,
       textCapitalization: TextCapitalization.words,
     ),
-    _verifiedPhoneField(
-      keyName: 'driver-phone',
-      label: 'Mobile number',
-    ),
+    _verifiedPhoneField(keyName: 'driver-phone', label: 'Mobile number'),
     _field(
       'driver-licence',
       'Licence number',
@@ -704,8 +698,12 @@ class _AdminPartnerCreationDialogState
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    if (!_phoneVerified || _verifiedPhone != _phoneController.text.trim()) {
-      setState(() => _uploadError = 'Verify the mobile number before creating the account.');
+    if (widget.type != 'vehicles' &&
+        (!_phoneVerified || _verifiedPhone != _phoneController.text.trim())) {
+      setState(
+        () => _uploadError =
+            'Verify the mobile number before creating the account.',
+      );
       return;
     }
     if (widget.type == 'drivers' &&

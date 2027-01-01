@@ -35,7 +35,14 @@ class PrimaryButton extends StatelessWidget {
                   color: AppColors.white,
                 ),
               )
-            : Text(label),
+            : Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
       ),
     );
   }

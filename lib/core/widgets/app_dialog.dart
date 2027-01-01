@@ -21,7 +21,7 @@ class AppDialog extends StatelessWidget {
       title: Text(title),
       actions: actions,
       constraints: constraints,
-      child: content,
+      child: Material(color: Colors.transparent, child: content),
     );
   }
 }

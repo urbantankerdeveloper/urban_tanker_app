@@ -2,6 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+import 'package:urban_tanker_app/core/widgets/primary_button.dart';
+import 'package:urban_tanker_app/core/theme/app_shad_theme.dart';
 import 'package:urban_tanker_app/features/partner/driver/domain/driver_dashboard.dart';
 import 'package:urban_tanker_app/features/partner/driver/domain/driver_repository.dart';
 import 'package:urban_tanker_app/features/partner/driver/presentation/driver_dashboard_screen.dart';
@@ -26,7 +29,13 @@ void main() {
           driverDashboardProvider.overrideWith((ref) async => _dashboard()),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -55,7 +64,13 @@ void main() {
           driverDashboardProvider.overrideWith((ref) async => _dashboard()),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -92,7 +107,13 @@ void main() {
           driverDashboardProvider.overrideWith((ref) async => _dashboard()),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -119,7 +140,13 @@ void main() {
           driverDashboardProvider.overrideWith((ref) async => _dashboard()),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -127,8 +154,13 @@ void main() {
     await tester.tap(find.text('Reject request'));
     await tester.pumpAndSettle();
 
-    final confirm = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Confirm rejection'),
+    await tester.scrollUntilVisible(
+      find.text('Confirm rejection'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    final confirm = tester.widget<PrimaryButton>(
+      find.widgetWithText(PrimaryButton, 'Confirm rejection'),
     );
     expect(confirm.onPressed, isNull);
     await tester.tap(find.text('Pickup too far from me'));
@@ -159,7 +191,13 @@ void main() {
           ),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -189,7 +227,13 @@ void main() {
           driverDashboardProvider.overrideWith((ref) async => _dashboard()),
           driverRepositoryProvider.overrideWithValue(repository),
         ],
-        child: MaterialApp.router(routerConfig: router),
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();

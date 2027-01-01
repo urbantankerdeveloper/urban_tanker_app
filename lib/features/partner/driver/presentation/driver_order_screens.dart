@@ -22,7 +22,8 @@ class DriverRequestScreen extends ConsumerStatefulWidget {
   final String orderId;
 
   @override
-  ConsumerState<DriverRequestScreen> createState() => _DriverRequestScreenState();
+  ConsumerState<DriverRequestScreen> createState() =>
+      _DriverRequestScreenState();
 }
 
 class _DriverRequestScreenState extends ConsumerState<DriverRequestScreen> {
@@ -129,8 +130,7 @@ class _DriverRequestScreenState extends ConsumerState<DriverRequestScreen> {
 
   Widget _requestPage(DriverOrder order) {
     final expiresAt = order.offerExpiresAt;
-    final expired =
-        expiresAt == null || !expiresAt.isAfter(DateTime.now());
+    final expired = expiresAt == null || !expiresAt.isAfter(DateTime.now());
     final available = order.isAvailable && !expired;
     return Column(
       children: [
@@ -248,7 +248,8 @@ class _DriverRequestScreenState extends ConsumerState<DriverRequestScreen> {
                   _LocationRow(
                     icon: Icons.storefront_outlined,
                     title: order.vendorName ?? 'Pickup point',
-                    subtitle: order.pickupAddress ?? 'Pickup address unavailable',
+                    subtitle:
+                        order.pickupAddress ?? 'Pickup address unavailable',
                   ),
                   const Divider(height: 22),
                   _LocationRow(
@@ -297,7 +298,8 @@ class _DriverRequestScreenState extends ConsumerState<DriverRequestScreen> {
               if (!available) ...[
                 const SizedBox(height: 14),
                 const _InlineError(
-                  message: 'This request has expired or is no longer available.',
+                  message:
+                      'This request has expired or is no longer available.',
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton(
@@ -495,7 +497,8 @@ class _DriverAssignedOrderScreenState
                     _LocationRow(
                       icon: Icons.storefront_outlined,
                       title: 'Pickup',
-                      subtitle: order.pickupAddress ?? 'Pickup point unavailable',
+                      subtitle:
+                          order.pickupAddress ?? 'Pickup point unavailable',
                     ),
                     const Divider(height: 22),
                     _LocationRow(
@@ -597,7 +600,9 @@ class _DriverAssignedOrderScreenState
                       PrimaryButton(
                         label: 'Verify and complete delivery',
                         isBusy: _saving,
-                        onPressed: _saving ? null : () => _verifyDelivery(order),
+                        onPressed: _saving
+                            ? null
+                            : () => _verifyDelivery(order),
                       ),
                     ],
                   )
@@ -667,7 +672,9 @@ class _DriverAccessIssueScreenState
     final category = _category;
     final details = _detailsController.text.trim();
     if (category == null || details.length < 2) {
-      setState(() => _error = 'Choose an issue type and add a short description.');
+      setState(
+        () => _error = 'Choose an issue type and add a short description.',
+      );
       return;
     }
     setState(() {
@@ -832,9 +839,8 @@ class _DriverTripControlsScreenState
           actions: [
             IconButton(
               tooltip: 'Contact support',
-                onPressed: () => context.push<void>(
-                  '/driver/access-issue/${widget.orderId}',
-                ),
+              onPressed: () =>
+                  context.push<void>('/driver/access-issue/${widget.orderId}'),
               icon: const Icon(Icons.support_agent_rounded),
             ),
           ],
@@ -871,7 +877,8 @@ class _DriverTripControlsScreenState
         if (mounted) setState(() => _error = message);
       },
     );
-    final canAdvance = order.status == 'vendor_assigned' ||
+    final canAdvance =
+        order.status == 'vendor_assigned' ||
         order.status == 'accepted' ||
         order.status == 'en_route';
     final nextLabel = order.status == 'en_route'
@@ -959,14 +966,11 @@ class _DriverTripControlsScreenState
           const _StatusNotice(
             icon: Icons.inventory_2_outlined,
             title: 'At the delivery location',
-            subtitle:
-                'Complete unloading, then verify the customer OTP on the assigned order.',
+            subtitle: 'Complete unloading, then verify the customer OTP on the assigned order.',
           ),
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: () => context.push<void>(
-              '/driver/assigned/${order.id}',
-            ),
+            onPressed: () => context.push<void>('/driver/assigned/${order.id}'),
             child: const Text('Open delivery verification'),
           ),
         ] else if (order.status == 'delivered')
@@ -1197,16 +1201,8 @@ class _DriverMapPanel extends StatelessWidget {
           zoom: 11,
         ),
         markers: [
-          AppMapMarker(
-            id: 'pickup',
-            point: pickup,
-            title: 'Pickup',
-          ),
-          AppMapMarker(
-            id: 'dropoff',
-            point: dropoff,
-            title: 'Delivery',
-          ),
+          AppMapMarker(id: 'pickup', point: pickup, title: 'Pickup'),
+          AppMapMarker(id: 'dropoff', point: dropoff, title: 'Delivery'),
         ],
         polylines: [
           AppMapPolyline(
@@ -1222,11 +1218,7 @@ class _DriverMapPanel extends StatelessWidget {
 }
 
 class _LocationActions extends StatelessWidget {
-  const _LocationActions({
-    this.phone,
-    this.latitude,
-    this.longitude,
-  });
+  const _LocationActions({this.phone, this.latitude, this.longitude});
 
   final String? phone;
   final double? latitude;
@@ -1244,11 +1236,10 @@ class _LocationActions extends StatelessWidget {
               ? null
               : () => _openUri(
                   context,
-                  Uri.https(
-                    'www.google.com',
-                    '/maps/dir/',
-                    {'api': '1', 'destination': '$latitude,$longitude'},
-                  ),
+                  Uri.https('www.google.com', '/maps/dir/', {
+                    'api': '1',
+                    'destination': '$latitude,$longitude',
+                  }),
                 ),
           icon: const Icon(Icons.navigation_outlined),
         ),
@@ -1389,7 +1380,14 @@ class _TripProgress extends StatelessWidget {
       'delivered' => 5,
       _ => 0,
     };
-    const labels = ['Locked', 'In transit', 'Arrived', 'OTP', 'Unloading', 'Done'];
+    const labels = [
+      'Locked',
+      'In transit',
+      'Arrived',
+      'OTP',
+      'Unloading',
+      'Done',
+    ];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
       decoration: BoxDecoration(
@@ -1425,13 +1423,18 @@ class _TripProgress extends StatelessWidget {
                       : null,
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  labels[index],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: current || complete ? tokens.primary : tokens.muted,
-                    fontSize: 9,
-                    fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    labels[index],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: current || complete
+                          ? tokens.primary
+                          : tokens.muted,
+                      fontSize: 9,
+                      fontWeight: current ? FontWeight.w800 : FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
@@ -1761,7 +1764,9 @@ Future<void> _openUri(BuildContext context, Uri uri) async {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('This action is not available on this device.')),
+        const SnackBar(
+          content: Text('This action is not available on this device.'),
+        ),
       );
     }
   } on PlatformException {

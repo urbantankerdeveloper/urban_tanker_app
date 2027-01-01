@@ -37,6 +37,39 @@ Record all measurements in `--profile` on a real low or mid-range Android phone.
 - Focused checks pass for the changed provider, auth, splash, token store, vendor dashboard, async view, map, and shadcn files.
 - Focused test runs were attempted, but the existing suite remains unstable in this environment: baseline admin settings failures and app-entry navigation/pump failures remain. The splash test itself was not isolated to a clean passing run in the combined command.
 
+## Deployment readiness
+
+- Item 1, Android: release signing now uses `android/key.properties` or CI environment variables; private keystore files are ignored. A local release keystore and ignored `android/key.properties` were generated. Release build verification was attempted but the terminal did not return a completion result.
+- Item 1, iOS: bundle ID `in.urbantanker.urbanTankerApp` exists, but development team, provisioning profiles, distribution certificate, App Store signing, and store metadata still require Apple/Xcode setup.
+
+## Notification and workflow audit (2027-01-01)
+
+- App-side OneSignal initialization, user identification, subscription
+  registration/deactivation, permission handling, and role-aware tap routing
+  are implemented.
+- Cold-start notification taps received before auth restoration are now
+  retained and routed after session restore.
+- Notification destination parsing accepts both camelCase and backend
+  snake_case payload keys.
+- iOS entitlements now use `APS_ENVIRONMENT` from the Debug/Profile/Release
+  build configurations.
+- Android still lacks the provider-specific `google-services.json` required
+  for FCM-based delivery; Firebase/OneSignal credentials must be supplied
+  outside source control.
+- iOS APNs/OneSignal credentials, signing, and real-device push delivery still
+  require Apple/Xcode and provider verification.
+- End-to-end push verification must cover foreground, background, terminated,
+  sign-out/sign-in, permission-denied, token refresh, and replaced-subscription
+  cases.
+- Socket.IO and push updates have no shared event ID/deduplication contract;
+  reconnect resync and acknowledgement semantics remain open backend/app
+  workflow items.
+- Database migrations and backend lifecycle/OTP/disposable-database
+  verification remain deployment gates listed in `backend_analysis.md`.
+- The Flutter app is analysis-clean and the complete test suite passed on
+  2027-01-01. Real-device performance and end-to-end provider/backend checks
+  remain manual release gates.
+
 ## To test by hand
 
 - Cold start and frame timings in `--profile` on a real low or mid-range Android phone.

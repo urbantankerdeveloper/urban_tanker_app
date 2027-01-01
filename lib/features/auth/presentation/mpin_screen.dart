@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -29,8 +31,20 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
   final _confirmController = TextEditingController();
   final _localAuth = LocalAuthentication();
   String? _error;
+  bool _biometricAvailable = false;
+  bool _biometricEnabled = false;
 
   String get _mpinKey => 'urban_tanker_${widget.role.routeSegment}_mpin';
+  String get _biometricKey =>
+      'urban_tanker_${widget.role.routeSegment}_biometric_unlock';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_prepareBiometricUnlock());
+    });
+  }
 
   String get _homeRoute => widget.role == UserRole.admin
       ? '/admin/home'
@@ -110,6 +124,39 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
           () => _error = 'Biometric unlock is unavailable. Use your MPIN.',
         );
       }
+    }
+  }
+
+  Future<void> _prepareBiometricUnlock() async {
+    if (!mounted || widget.mode != MpinMode.unlock) return;
+    try {
+      final enabledValue = await _storage.read(key: _biometricKey);
+      final enabled = enabledValue != 'false';
+      final canAuthenticate =
+          await _localAuth.canCheckBiometrics &&
+          await _localAuth.isDeviceSupported();
+      final availableBiometrics = canAuthenticate
+          ? await _localAuth.getAvailableBiometrics()
+          : const <BiometricType>[];
+      final available =
+          canAuthenticate &&
+          availableBiometrics.any(
+            (type) =>
+                type == BiometricType.fingerprint ||
+                type == BiometricType.strong ||
+                type == BiometricType.weak ||
+                type == BiometricType.face,
+          );
+      if (!mounted) return;
+      setState(() {
+        _biometricEnabled = enabled;
+        _biometricAvailable = available;
+      });
+      if (enabled && available) {
+        await _authenticateBiometric();
+      }
+    } on PlatformException {
+      if (mounted) setState(() => _biometricAvailable = false);
     }
   }
 
@@ -224,9 +271,15 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
                 if (!isSetup) ...[
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
-                    onPressed: _authenticateBiometric,
+                    onPressed: _biometricAvailable && _biometricEnabled
+                        ? _authenticateBiometric
+                        : null,
                     icon: const Icon(Icons.fingerprint),
-                    label: const Text('Unlock with fingerprint'),
+                    label: Text(
+                      _biometricAvailable && _biometricEnabled
+                          ? 'Unlock with fingerprint'
+                          : 'Fingerprint unlock unavailable',
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor:
                           partnerTokens?.darkerSurface ?? AppColors.ink,
