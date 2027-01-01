@@ -148,7 +148,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
     final session = ref.watch(authControllerProvider).asData?.value;
     if (!_securityReady) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF1F5F9),
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: Center(
           child: _securityError == null
               ? const CircularProgressIndicator(color: Color(0xFF0E4F58))
@@ -173,11 +173,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
       onPointerDown: (_) => _recordActivity(),
       child: Theme(
         data: Theme.of(context).copyWith(
-          scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+          scaffoldBackgroundColor: Theme.of(context).colorScheme.surface,
           textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Inter'),
         ),
         child: ShadTheme(
-          data: AppShadTheme.admin,
+          data: Theme.of(context).brightness == Brightness.dark
+              ? AppShadTheme.adminDark
+              : AppShadTheme.admin,
           child: Scaffold(
             body: SafeArea(child: widget.child),
             bottomNavigationBar: _buildNavigation(session.adminRole),

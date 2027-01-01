@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/errors/api_failure.dart';
 import '../domain/customer_repository.dart';
 import '../domain/customer_order.dart';
+import '../domain/customer_saved_address.dart';
 import '../domain/customer_service.dart';
 
 class ApiCustomerRepository implements CustomerRepository {
@@ -36,6 +37,21 @@ class ApiCustomerRepository implements CustomerRepository {
       }
       return rows
           .map((row) => CustomerOrder.fromJson(_map(row)))
+          .toList(growable: false);
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<List<CustomerSavedAddress>> getSavedAddresses() async {
+    try {
+      final response = await _dio.get<Object?>('/customer/addresses');
+      if (response.data is! List) {
+        throw const FormatException('Saved addresses response is invalid.');
+      }
+      return (response.data! as List)
+          .map((address) => CustomerSavedAddress.fromJson(_map(address)))
           .toList(growable: false);
     } on DioException catch (error) {
       throw _failure(error);

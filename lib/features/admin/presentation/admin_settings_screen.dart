@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_appearance_setting.dart';
 import '../../../core/widgets/profile_avatar.dart';
 import '../../auth/domain/entities/auth_session.dart';
 import '../../auth/presentation/auth_controller.dart';
@@ -142,6 +143,10 @@ class AdminSettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 const _SettingsCard(children: [_BiometricUnlockSetting()]),
               ],
+              const SizedBox(height: 10),
+              const _SettingsGroupTitle('APPEARANCE'),
+              const SizedBox(height: 10),
+              const AppAppearanceSetting(),
               const SizedBox(height: 18),
               OutlinedButton(
                 onPressed: () => _confirmLogout(context, ref),
@@ -266,8 +271,8 @@ class _SettingsGroupTitle extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 0),
     child: Text(
       title,
-      style: const TextStyle(
-        color: Color(0xFF566273),
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 1,
@@ -284,8 +289,8 @@ class _SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: const Color(0xFFDCE5E8)),
+      color: Theme.of(context).colorScheme.surface,
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
@@ -294,7 +299,11 @@ class _SettingsCard extends StatelessWidget {
         for (var index = 0; index < children.length; index++) ...[
           children[index],
           if (index != children.length - 1)
-            const Divider(height: 1, thickness: 1, color: Color(0xFFE8EEF0)),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
         ],
       ],
     ),
@@ -313,7 +322,7 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final navigate = onTap ?? (route == null ? null : () => context.go(route!));
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: InkWell(
         onTap: navigate,
         child: ConstrainedBox(
@@ -325,8 +334,8 @@ class _SettingsRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      color: Color(0xFF0B3A41),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -340,8 +349,8 @@ class _SettingsRow extends StatelessWidget {
                       textAlign: TextAlign.right,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF566273),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontSize: 12,
                       ),
                     ),
@@ -349,11 +358,7 @@ class _SettingsRow extends StatelessWidget {
                 ],
                 if (navigate != null) ...[
                   const SizedBox(width: 6),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: Color(0xFF566273),
-                  ),
+                  const Icon(Icons.chevron_right, size: 18),
                 ],
               ],
             ),
@@ -380,8 +385,8 @@ class _SettingsSwitchRow extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
-                color: Color(0xFF0B3A41),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),

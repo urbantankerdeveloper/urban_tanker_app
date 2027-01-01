@@ -6,6 +6,7 @@ import 'package:urban_tanker_app/app/urban_tanker_app.dart';
 import 'package:urban_tanker_app/app/app_router.dart';
 import 'package:urban_tanker_app/features/customer/booking/domain/customer_repository.dart';
 import 'package:urban_tanker_app/features/customer/booking/domain/customer_order.dart';
+import 'package:urban_tanker_app/features/customer/booking/domain/customer_saved_address.dart';
 import 'package:urban_tanker_app/features/customer/booking/domain/customer_service.dart';
 import 'package:urban_tanker_app/features/customer/booking/presentation/customer_repository_provider.dart';
 import 'package:urban_tanker_app/features/auth/data/mock_auth_repository.dart';
@@ -86,6 +87,9 @@ GoRouter _testRouter() => GoRouter(
 class _TestCustomerRepository implements CustomerRepository {
   @override
   Future<List<CustomerOrder>> getOrders() async => const [];
+
+  @override
+  Future<List<CustomerSavedAddress>> getSavedAddresses() async => const [];
 
   @override
   Future<List<CustomerMembershipPlan>> getMembershipPlans() async => const [];

@@ -189,7 +189,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             UserRole.customer => const CustomerHomeScreen(),
             UserRole.vendor => const VendorDashboardScreen(),
             UserRole.deliveryPartner => ShadTheme(
-              data: AppShadTheme.partner,
+              data: Theme.of(context).brightness == Brightness.dark
+                  ? AppShadTheme.partnerDark
+                  : AppShadTheme.partner,
               child: const DriverDashboardScreen(),
             ),
             UserRole.admin => const AdminWorkspaceScreen(

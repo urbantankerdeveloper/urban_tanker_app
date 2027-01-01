@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +13,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_select.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../domain/customer_repository.dart';
+import '../domain/customer_saved_address.dart';
 import '../domain/customer_service.dart';
 import 'customer_repository_provider.dart';
 
@@ -49,6 +53,8 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
   bool _verifyingOtp = false;
   bool _loadingQuote = false;
   bool _submitting = false;
+  bool _loadingCurrentLocation = false;
+  bool _loadingSavedAddresses = false;
   bool _bookingForSelf = true;
   bool _priorityBooking = false;
   int _tankerCount = 1;
@@ -179,6 +185,175 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       lastDate: DateTime.now().add(const Duration(days: 90)),
     );
     if (selected != null) setState(() => _deliveryDate = selected);
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_loadingCurrentLocation) return;
+    setState(() {
+      _loadingCurrentLocation = true;
+      _error = null;
+    });
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        _setLocationError('Turn on location services and try again.');
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        _setLocationError('Allow location access to use your location.');
+        return;
+      }
+      if (permission == LocationPermission.deniedForever) {
+        _setLocationError(
+          'Location access is blocked. Allow it in your device settings.',
+        );
+        return;
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      if (!mounted) return;
+      final placemarks = await Geocoding().placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+      if (!mounted) return;
+      if (placemarks.isEmpty) {
+        _setLocationError(
+          'Your location was found, but its address could not be resolved. Enter it manually.',
+        );
+        return;
+      }
+      final address = _formatPlacemark(placemarks.first);
+      if (address.isEmpty) {
+        _setLocationError(
+          'Your location was found, but its address could not be resolved. Enter it manually.',
+        );
+        return;
+      }
+      setState(() {
+        _locationController.text = address;
+        _quote = null;
+        _error = null;
+      });
+    } on LocationServiceDisabledException {
+      _setLocationError('Turn on location services and try again.');
+    } on PermissionDeniedException {
+      _setLocationError('Allow location access to use your location.');
+    } on TimeoutException {
+      _setLocationError('Your current location could not be found in time.');
+    } on PlatformException {
+      _setLocationError('Your current location could not be loaded.');
+    } finally {
+      if (mounted) setState(() => _loadingCurrentLocation = false);
+    }
+  }
+
+  void _setLocationError(String message) {
+    if (mounted) setState(() => _error = message);
+  }
+
+  String _formatPlacemark(Placemark placemark) {
+    final parts = <String?>[
+      placemark.name,
+      placemark.street,
+      placemark.subLocality,
+      placemark.locality,
+      placemark.subAdministrativeArea,
+      placemark.administrativeArea,
+      placemark.postalCode,
+    ];
+    return parts
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toSet()
+        .join(', ');
+  }
+
+  Future<void> _selectSavedAddress() async {
+    if (_loadingSavedAddresses) return;
+    setState(() {
+      _loadingSavedAddresses = true;
+      _error = null;
+    });
+    try {
+      final addresses = await ref
+          .read(customerRepositoryProvider)
+          .getSavedAddresses();
+      if (!mounted) return;
+      if (addresses.isEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('No saved addresses'),
+            content: const Text(
+              'You can enter a delivery address manually or use your current location.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+      final selected = await showDialog<CustomerSavedAddress>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Choose a saved address'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.separated(
+              shrinkWrap: true,
+              itemCount: addresses.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final address = addresses[index];
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    address.isDefault
+                        ? '${address.label} · Default'
+                        : address.label,
+                  ),
+                  subtitle: Text(address.fullAddress),
+                  onTap: () => Navigator.pop(context, address),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (selected == null || !mounted) return;
+      setState(() {
+        _locationController.text = selected.fullAddress;
+        _quote = null;
+        _error = null;
+      });
+    } on CustomerRequestException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } finally {
+      if (mounted) setState(() => _loadingSavedAddresses = false);
+    }
   }
 
   bool _canAdvance() {
@@ -371,7 +546,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
                   Text(
                     _stepTitle,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: AppColors.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -486,8 +661,10 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       children: [
         Text(
           'Who is this booking for?',
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -536,22 +713,42 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-              onPressed: null,
-              icon: const Icon(Icons.my_location_outlined, size: 17),
-              label: const Text('Use current location'),
+              onPressed: _loadingCurrentLocation ? null : _useCurrentLocation,
+              icon: _loadingCurrentLocation
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location_outlined, size: 17),
+              label: Text(
+                _loadingCurrentLocation
+                    ? 'Finding location…'
+                    : 'Use current location',
+              ),
             ),
             OutlinedButton.icon(
-              onPressed: null,
-              icon: const Icon(Icons.location_on_outlined, size: 17),
-              label: const Text('Saved address'),
+              onPressed: _loadingSavedAddresses ? null : _selectSavedAddress,
+              icon: _loadingSavedAddresses
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.location_on_outlined, size: 17),
+              label: Text(
+                _loadingSavedAddresses ? 'Loading addresses…' : 'Saved address',
+              ),
             ),
           ],
         ),
         const SizedBox(height: 14),
         Text(
           'Booking type',
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 8),
         Row(
@@ -576,8 +773,10 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
         const SizedBox(height: 14),
         Text(
           'Site type',
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -623,10 +822,10 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
         const SizedBox(height: 12),
         Row(
           children: [
-            const Text(
+            Text(
               'Tankers',
               style: TextStyle(
-                color: AppColors.ink,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -639,8 +838,8 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
             ),
             Text(
               '$_tankerCount',
-              style: const TextStyle(
-                color: AppColors.ink,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -849,18 +1048,25 @@ class _SelectableService extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: selected ? AppColors.teal50 : AppColors.white,
+          color: selected
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : Theme.of(context).colorScheme.surface,
           border: Border.all(
-            color: selected ? AppColors.aqua : AppColors.line,
+            color: selected
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.outlineVariant,
             width: selected ? 1.5 : 1,
           ),
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
           children: [
-            const CircleAvatar(
-              backgroundColor: AppColors.teal50,
-              child: Icon(Icons.water_drop_outlined, color: AppColors.aqua),
+            CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              child: Icon(
+                Icons.water_drop_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -869,8 +1075,8 @@ class _SelectableService extends StatelessWidget {
                 children: [
                   Text(
                     service.name,
-                    style: const TextStyle(
-                      color: AppColors.ink,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -936,7 +1142,9 @@ class _ReviewRow extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: emphasized ? AppColors.ink : AppColors.muted,
+                color: emphasized
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: emphasized ? FontWeight.w700 : FontWeight.w400,
               ),
             ),
@@ -947,7 +1155,7 @@ class _ReviewRow extends StatelessWidget {
               value,
               textAlign: TextAlign.end,
               style: TextStyle(
-                color: AppColors.ink,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: emphasized ? FontWeight.w800 : FontWeight.w600,
                 fontSize: emphasized ? 18 : 14,
               ),

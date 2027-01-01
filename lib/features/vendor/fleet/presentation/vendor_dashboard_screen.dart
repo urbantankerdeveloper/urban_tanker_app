@@ -345,8 +345,10 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
       children: [
         Text(
           'Fleet overview',
-          style: Theme.of(context).textTheme.headlineSmall
-              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 14),
         Row(
@@ -469,8 +471,10 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           if (actionLabel != null)
             TextButton.icon(
@@ -493,7 +497,6 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
     };
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: AppColors.white,
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -504,8 +507,8 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
                 Expanded(
                   child: Text(
                     order.service,
-                    style: const TextStyle(
-                      color: AppColors.ink,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -547,8 +550,8 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
               children: [
                 Text(
                   order.amount,
-                  style: const TextStyle(
-                    color: AppColors.ink,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
@@ -622,7 +625,7 @@ class _MetricCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.teal50,
+        color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -632,8 +635,8 @@ class _MetricCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             value,
-            style: const TextStyle(
-              color: AppColors.ink,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
@@ -742,8 +745,8 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             title,
-            style: const TextStyle(
-              color: AppColors.ink,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w700,
             ),
           ),

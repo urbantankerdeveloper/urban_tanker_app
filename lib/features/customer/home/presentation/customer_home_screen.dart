@@ -148,7 +148,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                         height: 48,
                         padding: const EdgeInsets.symmetric(horizontal: 18),
                         decoration: BoxDecoration(
-                          color: AppColors.white,
+                          color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: const [
                             BoxShadow(
@@ -175,7 +175,9 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall
                                     ?.copyWith(
-                                      color: AppColors.ink,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
                                       fontWeight: FontWeight.w700,
                                     ),
                               ),
@@ -217,8 +219,8 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             minChildSize: 0.42,
             maxChildSize: 0.88,
             builder: (context, scrollController) => Container(
-              decoration: const BoxDecoration(
-                color: AppColors.white,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [
                   BoxShadow(
@@ -253,7 +255,9 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.ink,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
                                 ),
                           ),
                           const SizedBox(height: 4),
@@ -356,7 +360,9 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                             'How it works',
                             style: Theme.of(context).textTheme.titleLarge
                                 ?.copyWith(
-                                  color: AppColors.ink,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface,
                                   fontWeight: FontWeight.w800,
                                 ),
                           ),
@@ -422,13 +428,13 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     required VoidCallback onPressed,
   }) {
     return Material(
-      color: AppColors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: const CircleBorder(),
       elevation: 3,
       child: IconButton(
         tooltip: label,
         onPressed: onPressed,
-        icon: Icon(icon, color: AppColors.ink),
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onSurface),
       ),
     );
   }
@@ -439,7 +445,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     String? imageUrl,
   }) {
     return Material(
-      color: AppColors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: const CircleBorder(),
       elevation: 3,
       child: IconButton(
@@ -468,14 +474,17 @@ class _NowBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: AppColors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.line),
         ),
         alignment: Alignment.center,
-        child: const Text(
+        child: Text(
           'Now',
-          style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
@@ -492,7 +501,7 @@ class _ActiveBookingCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: AppColors.lineStrong),
       ),
@@ -519,8 +528,8 @@ class _ActiveBookingCard extends StatelessWidget {
               children: [
                 Text(
                   order.service,
-                  style: const TextStyle(
-                    color: AppColors.ink,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -606,13 +615,13 @@ class _YearlyPlanBanner extends StatelessWidget {
             Container(
               width: 48,
               height: 48,
-              decoration: const BoxDecoration(
-                color: AppColors.white,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.arrow_forward_rounded,
-                color: AppColors.ink,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ],
@@ -642,14 +651,14 @@ class _HowItWorksRow extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: AppColors.teal50,
+            color: Theme.of(context).colorScheme.secondaryContainer,
             borderRadius: BorderRadius.circular(16),
           ),
           alignment: Alignment.center,
           child: Text(
             number,
-            style: const TextStyle(
-              color: AppColors.ink,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSecondaryContainer,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -659,7 +668,7 @@ class _HowItWorksRow extends StatelessWidget {
           child: RichText(
             text: TextSpan(
               style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: AppColors.ink),
+                  ?.copyWith(color: Theme.of(context).colorScheme.onSurface),
               children: [
                 TextSpan(
                   text: text,
@@ -680,15 +689,17 @@ class _MapConfigurationMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(
-      color: AppColors.teal50,
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
             'Add a Google Maps API key to show the map.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ),
@@ -740,8 +751,10 @@ class _ServiceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: AppColors.paper,
-            border: Border.all(color: AppColors.line),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Padding(
@@ -756,8 +769,8 @@ class _ServiceCard extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.ink,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),

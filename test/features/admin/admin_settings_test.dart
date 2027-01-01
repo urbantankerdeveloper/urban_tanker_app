@@ -115,6 +115,7 @@ void main() {
       'Alert log',
       'Admin users and roles',
       'Biometric unlock',
+      'Dark mode',
     ]) {
       await tester.scrollUntilVisible(
         find.text(title),

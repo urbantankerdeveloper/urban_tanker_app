@@ -52,11 +52,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _pulse = Tween<double>(begin: 0.92, end: 1.08).animate(
       CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
     );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) _finishWhenReady();
+    });
     _authSubscription = ref.listenManual(authControllerProvider, (
       previous,
       next,
     ) {
       if (next.isLoading) return;
+      _authFallbackTimer?.cancel();
       if (next.hasError) {
         if (mounted) setState(() => _authTimedOut = true);
         return;
@@ -70,11 +74,30 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       _pulseController.stop();
       _finishWhenReady();
     });
+    _armAuthFallbackTimer();
+  }
+
+  void _armAuthFallbackTimer() {
+    _authFallbackTimer?.cancel();
     _authFallbackTimer = Timer(const Duration(seconds: 5), () {
-      if (!mounted || _navigated || !_authReady) {
+      if (!mounted || _navigated) return;
+      if (!_authReady) {
         setState(() => _authTimedOut = true);
+        return;
       }
+      _animationComplete = true;
+      _controller.stop();
+      _finishWhenReady();
     });
+  }
+
+  void _retrySessionRestore() {
+    setState(() {
+      _authTimedOut = false;
+      _authReady = false;
+    });
+    _armAuthFallbackTimer();
+    ref.invalidate(authControllerProvider);
   }
 
   void _finishWhenReady() {
@@ -124,68 +147,69 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton(
-                      onPressed: () {
-                        setState(() => _authTimedOut = false);
-                        ref.invalidate(authControllerProvider);
-                      },
+                      onPressed: _retrySessionRestore,
                       child: const Text('Retry'),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go('/auth/customer'),
+                      child: const Text('Go to sign in'),
                     ),
                   ],
                 )
               : Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ScaleTransition(
-                scale: _logoScale,
-                child: ScaleTransition(
-                  scale: _pulse,
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.18),
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ScaleTransition(
+                      scale: _logoScale,
+                      child: ScaleTransition(
+                        scale: _pulse,
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppColors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.18),
+                                blurRadius: 24,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: Image.asset(
+                            'assets/brand/urban-tanker-app-icon.png',
+                            fit: BoxFit.contain,
+                          ),
                         ),
-                      ],
-                    ),
-                    child: Image.asset(
-                      'assets/brand/urban-tanker-app-icon.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Flexible(
-                child: FadeTransition(
-                  opacity: _nameOpacity,
-                  child: ShaderMask(
-                    shaderCallback: (bounds) => const LinearGradient(
-                      colors: [AppColors.white, Color(0xFFBFE4E7)],
-                    ).createShader(bounds),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'Urban Tanker',
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5,
-                            ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Flexible(
+                      child: FadeTransition(
+                        opacity: _nameOpacity,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [AppColors.white, Color(0xFFBFE4E7)],
+                          ).createShader(bounds),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Urban Tanker',
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(
+                                    color: AppColors.white,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

@@ -181,7 +181,7 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.white,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.line),
             ),
@@ -209,8 +209,8 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
                         children: [
                           Text(
                             widget.reference ?? 'Tanker booking',
-                            style: const TextStyle(
-                              color: AppColors.ink,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -230,17 +230,17 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       'Total payable',
                       style: TextStyle(
-                        color: AppColors.ink,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       _amountText,
-                      style: const TextStyle(
-                        color: AppColors.ink,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
                       ),
@@ -253,8 +253,10 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
           const SizedBox(height: 18),
           Text(
             'Coupons & offers',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 8),
           Row(
@@ -283,8 +285,10 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
           const SizedBox(height: 18),
           Text(
             'Payment method',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w800,
+            ),
           ),
           const SizedBox(height: 8),
           _PaymentMethodTile(
@@ -323,11 +327,13 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppColors.teal50,
+              color: Theme.of(context).colorScheme.secondaryContainer,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.teal100),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -337,7 +343,7 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
                     Text(
                       'Safe & secure payments',
                       style: TextStyle(
-                        color: AppColors.ink,
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -346,7 +352,10 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
                 SizedBox(height: 8),
                 Text(
                   'Payment details are encrypted and verified on the server.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -422,10 +431,14 @@ class _PaymentMethodTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
-            color: selected ? AppColors.teal50 : AppColors.white,
+            color: selected
+                ? Theme.of(context).colorScheme.secondaryContainer
+                : Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppColors.aqua : AppColors.line,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.outlineVariant,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -439,8 +452,8 @@ class _PaymentMethodTile extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        color: AppColors.ink,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.w800,
                       ),
                     ),

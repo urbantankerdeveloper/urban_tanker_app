@@ -50,7 +50,6 @@ class _BookingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = order.scheduledFor;
     return Card(
-      color: AppColors.white,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -62,7 +61,7 @@ class _BookingCard extends StatelessWidget {
                   child: Text(
                     order.service,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.ink,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -116,8 +115,8 @@ class _BookingCard extends StatelessWidget {
                       symbol: '₹',
                       decimalDigits: 0,
                     ).format(order.amountPaise / 100),
-                    style: const TextStyle(
-                      color: AppColors.ink,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
                     ),
@@ -186,7 +185,7 @@ class _EmptyBookings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.all(32),
         child: Column(
@@ -201,7 +200,7 @@ class _EmptyBookings extends StatelessWidget {
             Text(
               'No bookings yet',
               style: TextStyle(
-                color: AppColors.ink,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),

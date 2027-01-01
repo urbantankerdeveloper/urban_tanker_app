@@ -21,6 +21,15 @@ class UrbanTankerTokens extends ThemeExtension<UrbanTankerTokens> {
     line: AppColors.line,
   );
 
+  static const dark = UrbanTankerTokens(
+    success: Color(0xFF286A51),
+    warning: Color(0xFF795B1F),
+    danger: Color(0xFF8B3528),
+    information: AppColors.teal200,
+    muted: Color(0xFF9AABAD),
+    line: Color(0xFF2A3B3E),
+  );
+
   final Color success;
   final Color warning;
   final Color danger;

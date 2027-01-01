@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_appearance_setting.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
@@ -42,8 +43,10 @@ class CustomerAccountScreen extends ConsumerWidget {
           Text(
             session?.name ?? 'Urban Tanker customer',
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           if (session?.email case final String email) ...[
             const SizedBox(height: 4),
@@ -53,6 +56,8 @@ class CustomerAccountScreen extends ConsumerWidget {
               style: const TextStyle(color: AppColors.muted),
             ),
           ],
+          const SizedBox(height: 16),
+          const AppAppearanceSetting(),
           const SizedBox(height: 16),
           OutlinedButton.icon(
             onPressed: () => context.push<void>('/profile'),
@@ -106,7 +111,7 @@ class _AccountRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: AppColors.white,
+      color: Theme.of(context).colorScheme.surface,
       child: ListTile(
         leading: Icon(icon, color: AppColors.aqua),
         title: Text(title),

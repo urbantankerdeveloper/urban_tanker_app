@@ -1,5 +1,6 @@
 import 'customer_service.dart';
 import 'customer_order.dart';
+import 'customer_saved_address.dart';
 
 final class CustomerRequestException implements Exception {
   const CustomerRequestException(this.message);
@@ -14,6 +15,8 @@ abstract interface class CustomerRepository {
   Future<List<CustomerService>> getServices();
 
   Future<List<CustomerOrder>> getOrders();
+
+  Future<List<CustomerSavedAddress>> getSavedAddresses();
 
   Future<List<CustomerMembershipPlan>> getMembershipPlans();
 

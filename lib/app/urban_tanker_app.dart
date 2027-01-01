@@ -10,6 +10,7 @@ import '../core/realtime/realtime_service.dart';
 import '../core/theme/app_colors.dart';
 import '../core/theme/app_shad_theme.dart';
 import '../core/theme/app_theme.dart';
+import '../core/theme/app_theme_mode_provider.dart';
 import '../core/notifications/push_notification_service.dart';
 import '../core/notifications/notification_destination.dart';
 import '../features/auth/domain/entities/auth_session.dart';
@@ -124,14 +125,19 @@ class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp>
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    final themeMode =
+        ref.watch(appThemeModeProvider).asData?.value ?? ThemeMode.light;
 
     return ShadApp.custom(
-      themeMode: ThemeMode.light,
+      themeMode: themeMode,
       theme: AppShadTheme.light,
+      darkTheme: AppShadTheme.dark,
       appBuilder: (context) => MaterialApp.router(
         title: 'Urban Tanker',
         debugShowCheckedModeBanner: false,
+        themeMode: themeMode,
         theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
         routerConfig: router,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         builder: (context, child) => ShadAppBuilder(

@@ -89,4 +89,39 @@ abstract final class AppShadTheme {
     radius: BorderRadius.circular(14),
     textTheme: ShadTextTheme(family: 'Manrope'),
   );
+
+  static final dark = _dark(Color(0xFF62C8D6), const Color(0xFF062F34));
+
+  static final partnerDark = _dark(Color(0xFF62C8D6), const Color(0xFF062F34));
+
+  static final adminDark = _dark(Color(0xFF77C9D0), const Color(0xFF062F34));
+
+  static ShadThemeData _dark(Color primary, Color primaryForeground) =>
+      ShadThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ShadColorScheme(
+          background: Color(0xFF101A1C),
+          foreground: Color(0xFFE7F1F2),
+          card: Color(0xFF172326),
+          cardForeground: Color(0xFFE7F1F2),
+          popover: Color(0xFF1B2A2D),
+          popoverForeground: Color(0xFFE7F1F2),
+          primary: primary,
+          primaryForeground: primaryForeground,
+          secondary: Color(0xFF203337),
+          secondaryForeground: Color(0xFFD7E6E8),
+          muted: Color(0xFF1B2A2D),
+          mutedForeground: Color(0xFF9AABAD),
+          accent: Color(0xFF203337),
+          accentForeground: Color(0xFFD7E6E8),
+          destructive: Color(0xFFE87966),
+          destructiveForeground: Color(0xFF2A0C08),
+          border: Color(0xFF2A3B3E),
+          input: Color(0xFF35494C),
+          ring: primary,
+          selection: Color(0xFF24474D),
+        ),
+        radius: BorderRadius.circular(14),
+        textTheme: ShadTextTheme(family: 'Manrope'),
+      );
 }

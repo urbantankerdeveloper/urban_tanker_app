@@ -3,8 +3,32 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:urban_tanker_app/features/customer/booking/data/api_customer_repository.dart';
+import 'package:urban_tanker_app/features/customer/booking/domain/customer_service.dart';
 
 void main() {
+  test('serializes tanker count in the format accepted by booking API', () {
+    final draft = BookingDraft(
+      service: const CustomerService(
+        code: 'water_tanker',
+        name: 'Water tanker',
+        description: '',
+      ),
+      location: '12 Lake Road, Bengaluru',
+      deliveryDate: DateTime(2026, 12, 10),
+      preferredTime: '07:00',
+      tankerCount: 2,
+    );
+
+    final booking = draft.toBookingJson(
+      paymentMethod: 'cod',
+      idempotencyKey: 'f28f6a24-e291-4e50-a216-f4e3bd605d49',
+    );
+    final quote = draft.toQuoteJson();
+
+    expect((booking['services'] as List).single['tankerCount'], '2');
+    expect((quote['services'] as List).single['tankerCount'], '2');
+  });
+
   test(
     'loads booking history from the authenticated customer endpoint',
     () async {
@@ -48,6 +72,23 @@ void main() {
     expect(plans.single.amountRupees, 499);
     expect(membership?.status, 'requested');
     expect(membership?.plan.id, 'plan-1');
+  });
+
+  test('loads saved addresses for booking selection', () async {
+    final adapter = _RecordingAdapter([
+      '[{"id":"address-1","label":"Home","address":"12 Lake Road","city":"Bengaluru","pincode":"560001","is_default":true}]',
+    ]);
+    final repository = ApiCustomerRepository(
+      Dio(BaseOptions(baseUrl: 'https://api.example.test/api'))
+        ..httpClientAdapter = adapter,
+    );
+
+    final addresses = await repository.getSavedAddresses();
+
+    expect(addresses.single.label, 'Home');
+    expect(addresses.single.fullAddress, '12 Lake Road, Bengaluru, 560001');
+    expect(addresses.single.isDefault, isTrue);
+    expect(adapter.requests.single.uri.path, '/api/customer/addresses');
   });
 }
 

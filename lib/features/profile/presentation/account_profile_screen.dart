@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../auth/presentation/auth_controller.dart';
+import '../../../core/theme/app_appearance_setting.dart';
 import '../../../core/widgets/profile_avatar.dart';
 import '../domain/account_profile.dart';
 import 'account_profile_repository_provider.dart';
@@ -395,7 +396,24 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit profile')),
+      appBar: AppBar(
+        title: const Text('Edit profile'),
+        actions: [
+          IconButton(
+            tooltip: 'Appearance settings',
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (context) => const SafeArea(
+                child: Padding(
+                  padding: EdgeInsets.all(16),
+                  child: AppAppearanceSetting(),
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _loadFailed

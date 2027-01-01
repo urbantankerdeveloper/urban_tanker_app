@@ -26,6 +26,12 @@ The API base URL serves authentication, bookings, plans, payments, tracking,
 vendor operations, and vendor-linked delivery-partner workflows.
 `SOCKET_BASE_URL` is used for authenticated driver offer and assignment updates.
 
+## Appearance
+
+Dark mode is a saved app-wide preference. Customers can change it from Account
+or Edit profile, vendors and drivers from Edit profile, and administrators
+from Settings.
+
 Driver registration and operations require backend migrations
 `004_delivery_partner_api.sql` and `005_driver_order_issues.sql` to be applied
 first. Registration links a verified phone to an existing, approved vendor

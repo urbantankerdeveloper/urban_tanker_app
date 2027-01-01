@@ -98,7 +98,7 @@ class BookingDraft {
       'customerName': customerName,
     if (siteType != null && siteType!.isNotEmpty) 'siteType': siteType,
     'priority': priority,
-    'tankerCount': tankerCount,
+    'tankerCount': tankerCount.toString(),
   };
 
   static String _dateOnly(DateTime value) {

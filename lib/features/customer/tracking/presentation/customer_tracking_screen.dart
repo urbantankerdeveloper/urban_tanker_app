@@ -211,15 +211,15 @@ class _CustomerTrackingScreenState
         title: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: AppColors.teal50,
+            color: Theme.of(context).colorScheme.secondaryContainer,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Text(
             widget.reference == null || widget.reference!.isEmpty
                 ? 'Tracking'
                 : widget.reference!,
-            style: const TextStyle(
-              color: AppColors.ink,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSecondaryContainer,
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
@@ -360,9 +360,13 @@ class _CustomerTrackingScreenState
         top: false,
         child: Container(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-          decoration: const BoxDecoration(
-            color: AppColors.white,
-            border: Border(top: BorderSide(color: AppColors.line)),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            border: Border(
+              top: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ),
           ),
           child: Row(
             children: [
@@ -535,14 +539,16 @@ class _StatusHeader extends StatelessWidget {
       children: [
         Text(
           status,
-          style: Theme.of(context).textTheme.titleLarge
-              ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w700,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           'Updates refresh automatically.',
           style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: AppColors.muted),
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );
@@ -589,7 +595,9 @@ class _ProgressTimeline extends StatelessWidget {
             Text(
               labels[index],
               style: TextStyle(
-                color: complete ? AppColors.ink : AppColors.muted,
+                color: complete
+                    ? Theme.of(context).colorScheme.onSurface
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: complete ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
@@ -610,14 +618,17 @@ class _DriverCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.teal50,
+        color: Theme.of(context).colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const CircleAvatar(
-            backgroundColor: AppColors.white,
-            child: Icon(Icons.person_outline, color: AppColors.aqua),
+          CircleAvatar(
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            child: Icon(
+              Icons.person_outline,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -626,8 +637,8 @@ class _DriverCard extends StatelessWidget {
               children: [
                 Text(
                   tracking.driver ?? 'Delivery partner',
-                  style: const TextStyle(
-                    color: AppColors.ink,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -744,9 +755,12 @@ class _DeliveryOtpCardState extends State<_DeliveryOtpCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Delivery verification',
-            style: TextStyle(color: AppColors.ink, fontWeight: FontWeight.w700),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -829,20 +843,20 @@ class _InvoiceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.line),
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Invoice',
                   style: TextStyle(
-                    color: AppColors.ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontWeight: FontWeight.w800,
                   ),
                 ),

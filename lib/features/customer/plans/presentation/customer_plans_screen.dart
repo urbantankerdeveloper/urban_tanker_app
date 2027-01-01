@@ -76,6 +76,7 @@ class _CustomerPlansScreenState extends ConsumerState<CustomerPlansScreen> {
   Widget build(BuildContext context) {
     final plans = ref.watch(customerMembershipPlansProvider);
     final membership = ref.watch(customerMembershipProvider);
+    final isLoading = plans.isLoading || membership.isLoading;
     return Scaffold(
       appBar: AppBar(title: const Text('Plans')),
       body: RefreshIndicator(
@@ -91,9 +92,9 @@ class _CustomerPlansScreenState extends ConsumerState<CustomerPlansScreen> {
               _InlineError(message: _error!),
               const SizedBox(height: 12),
             ],
-            if (_saving) const LinearProgressIndicator(),
+            if (_saving || isLoading) const LinearProgressIndicator(),
             membership.when(
-              loading: () => const _MembershipLoading(),
+              loading: () => const SizedBox.shrink(),
               error: (error, stackTrace) =>
                   _InlineError(message: 'Your membership could not be loaded.'),
               data: (current) => current == null
@@ -112,14 +113,11 @@ class _CustomerPlansScreenState extends ConsumerState<CustomerPlansScreen> {
             Text(
               'Membership options',
               style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             plans.when(
-              loading: () => const Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: CircularProgressIndicator()),
-              ),
+              loading: () => const SizedBox.shrink(),
               error: (error, stackTrace) => _LoadError(
                 onRetry: () => ref.invalidate(customerMembershipPlansProvider),
               ),
@@ -171,7 +169,6 @@ class _PlanCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      color: AppColors.white,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -182,10 +179,8 @@ class _PlanCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     plan.name,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ),
                 if (isCurrent)
@@ -200,8 +195,8 @@ class _PlanCard extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               '₹${plan.amountRupees.toStringAsFixed(0)} / ${plan.billingPeriod}',
-              style: const TextStyle(
-                color: AppColors.ink,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
               ),
@@ -256,7 +251,7 @@ class _CurrentMembership extends StatelessWidget {
   Widget build(BuildContext context) {
     final isFinal = membership.status == 'cancelled';
     return Card(
-      color: AppColors.teal50,
+      color: Theme.of(context).colorScheme.secondaryContainer,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -264,8 +259,10 @@ class _CurrentMembership extends StatelessWidget {
           children: [
             Text(
               'Your membership',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 6),
             Text('${membership.plan.name} · ${membership.status}'),
@@ -289,18 +286,6 @@ class _CurrentMembership extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _MembershipLoading extends StatelessWidget {
-  const _MembershipLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(16),
-      child: Center(child: CircularProgressIndicator()),
     );
   }
 }
