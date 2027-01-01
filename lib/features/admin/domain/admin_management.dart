@@ -1,4 +1,18 @@
+import 'dart:typed_data';
+
 typedef AdminRecord = Map<String, Object?>;
+
+class AdminPartnerUploadFile {
+  const AdminPartnerUploadFile({
+    required this.fileName,
+    required this.bytes,
+    required this.contentType,
+  });
+
+  final String fileName;
+  final Uint8List bytes;
+  final String contentType;
+}
 
 class AdminRecordPage {
   const AdminRecordPage({
@@ -61,6 +75,40 @@ abstract interface class AdminManagementRepository {
     required String id,
     required String status,
     String? reason,
+  });
+  Future<AdminRecord> createVendor({
+    required String name,
+    required String email,
+    required String password,
+    required String phone,
+    required String businessName,
+    required String serviceZone,
+  });
+  Future<AdminRecord> createDriver({
+    required String? vendorId,
+    required String name,
+    required String mobileE164,
+    required String licenceNumber,
+    required AdminPartnerUploadFile profilePhoto,
+    required AdminPartnerUploadFile aadhaarCard,
+    required AdminPartnerUploadFile drivingLicence,
+  });
+  Future<AdminRecord> createVehicle({
+    required String? vendorId,
+    required String registrationNumber,
+    required int capacityLitres,
+    required AdminPartnerUploadFile registrationCertificate,
+    required AdminPartnerUploadFile insuranceCopy,
+  });
+  Future<void> updatePartnerVendor({
+    required String type,
+    required String id,
+    required String? vendorId,
+  });
+  Future<void> updatePartnerDocuments({
+    required String type,
+    required String id,
+    required Map<String, AdminPartnerUploadFile> documents,
   });
   Future<void> updateDocumentStatus({
     required String id,

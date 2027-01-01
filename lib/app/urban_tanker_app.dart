@@ -1,44 +1,84 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../core/realtime/realtime_service.dart';
+import '../core/theme/app_shad_theme.dart';
 import '../core/theme/app_theme.dart';
 import '../core/notifications/push_notification_service.dart';
 import '../core/notifications/notification_destination.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import 'app_router.dart';
 
-class UrbanTankerApp extends ConsumerWidget {
+class UrbanTankerApp extends ConsumerStatefulWidget {
   const UrbanTankerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final notificationService = ref.watch(pushNotificationServiceProvider);
-    final router = ref.watch(appRouterProvider);
-    final authState = ref.watch(authControllerProvider);
-    ref.listen(authControllerProvider, (previous, next) {
-      final session = next.asData?.value;
-      if (session?.userId case final String userId) {
-        unawaited(notificationService.identifyUser(userId));
-      }
-    });
+  ConsumerState<UrbanTankerApp> createState() => _UrbanTankerAppState();
+}
+
+class _UrbanTankerAppState extends ConsumerState<UrbanTankerApp> {
+  ProviderSubscription<String?>? _authUserSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    final notificationService = ref.read(pushNotificationServiceProvider);
+    final realtimeService = ref.read(realtimeServiceProvider);
+    final router = ref.read(appRouterProvider);
     notificationService.onNotificationTap = (data) {
       final session = ref.read(authControllerProvider).asData?.value;
       if (session == null) return;
       router.go(notificationDestinationFor(session, data));
     };
-    unawaited(notificationService.initialize());
-    final restoredUserId = authState.asData?.value?.userId;
-    if (restoredUserId != null) {
-      unawaited(notificationService.identifyUser(restoredUserId));
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(notificationService.initialize());
+      final restoredUserId = ref
+          .read(authControllerProvider)
+          .asData
+          ?.value
+          ?.userId;
+      if (restoredUserId != null) {
+        unawaited(notificationService.identifyUser(restoredUserId));
+      }
+    });
+    _authUserSubscription = ref.listenManual(
+      authControllerProvider.select((state) => state.asData?.value?.userId),
+      (previous, next) {
+        if (next != null) {
+          unawaited(notificationService.identifyUser(next));
+          unawaited(realtimeService.connect());
+        } else {
+          realtimeService.disconnect();
+        }
+      },
+      fireImmediately: false,
+    );
+  }
 
-    return MaterialApp.router(
-      title: 'Urban Tanker',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      routerConfig: router,
+  @override
+  void dispose() {
+    _authUserSubscription?.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final router = ref.watch(appRouterProvider);
+
+    return ShadApp.custom(
+      themeMode: ThemeMode.light,
+      theme: AppShadTheme.light,
+      appBuilder: (context) => MaterialApp.router(
+        title: 'Urban Tanker',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        routerConfig: router,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => ShadAppBuilder(child: child!),
+      ),
     );
   }
 }

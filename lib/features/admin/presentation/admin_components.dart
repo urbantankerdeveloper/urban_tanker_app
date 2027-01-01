@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_async_view.dart';
 import '../../../core/widgets/profile_avatar.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/admin_repository.dart';
@@ -88,14 +89,13 @@ class AdminContentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: adminBorder),
+    return Material(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: adminBorder),
       ),
-      child: child,
+      child: Padding(padding: padding, child: child),
     );
   }
 }
@@ -135,11 +135,11 @@ class AdminAsyncBody<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return value.when(
-      data: builder,
-      loading: () =>
-          const Center(child: CircularProgressIndicator(color: adminPrimary)),
-      error: (error, _) {
+    return AppAsyncView<T>(
+      value: value,
+      onRetry: onRetry,
+      dataBuilder: builder,
+      errorBuilder: (error, _) {
         final failure = error is AdminRequestFailure ? error : null;
         final message = failure?.permissionDenied == true
             ? 'Your admin role does not have permission to view this data.'

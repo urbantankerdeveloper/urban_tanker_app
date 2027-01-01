@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/profile_avatar.dart';
 import '../../auth/domain/entities/auth_session.dart';
 import '../../auth/presentation/auth_controller.dart';
-import '../domain/admin_management.dart';
 import 'admin_components.dart';
 import 'admin_repository_provider.dart';
 
@@ -14,81 +14,156 @@ class AdminSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final role = ref.watch(authControllerProvider).asData?.value?.adminRole;
-    final links = <(String, String, IconData)>[
-      if (role == AdminRole.superAdmin)
-        ('Service pricing', '/admin/pricing', Icons.price_change_outlined),
-      if (role == AdminRole.superAdmin)
-        ('Coupons', '/admin/coupons', Icons.discount_outlined),
-      if (role == AdminRole.superAdmin || role == AdminRole.finance)
-        ('Payments & payouts', '/admin/payments', Icons.payments_outlined),
-      if (role == AdminRole.superAdmin || role == AdminRole.operations)
-        ('Alert log', '/admin/alerts', Icons.notifications_active_outlined),
-      if (role == AdminRole.superAdmin)
-        (
-          'Admin users & access requests',
-          '/admin/users',
-          Icons.manage_accounts_outlined,
-        ),
-      if (role == AdminRole.superAdmin)
-        ('Reports', '/admin/reports', Icons.bar_chart_outlined),
-      if (role == AdminRole.superAdmin)
-        ('Audit log', '/admin/audit', Icons.fact_check_outlined),
-    ];
+    final session = ref.watch(authControllerProvider).asData?.value;
+    final role = session?.adminRole;
+    final notificationSettings = role == AdminRole.superAdmin
+        ? ref.watch(adminNotificationSettingsProvider)
+        : null;
+    final coupons = role == AdminRole.superAdmin
+        ? ref.watch(adminCouponsProvider(1))
+        : null;
+
+    final unassignedMinutes = _stringValue(
+      notificationSettings?.asData?.value['unassignedAlertMinutes'],
+    );
+    final recipientCount =
+        _recipientCount(notificationSettings?.asData?.value) ?? '';
+    final activeCouponCount = coupons?.asData?.value.rows
+        .where((coupon) => coupon['is_active'] == true)
+        .length;
+
     return Column(
       children: [
-        const AdminPageHeader(
-          title: 'Settings',
-          subtitle: 'Workspace configuration and management tools',
-        ),
+        _SettingsHeader(session: session),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              if (links.isNotEmpty) ...[
-                const AdminSectionTitle('Management'),
-                AdminContentCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      for (var index = 0; index < links.length; index++) ...[
-                        _ToolLink(
-                          title: links[index].$1,
-                          location: links[index].$2,
-                          icon: links[index].$3,
-                        ),
-                        if (index != links.length - 1)
-                          const Divider(height: 1, indent: 56),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
               if (role == AdminRole.superAdmin) ...[
-                const SizedBox(height: 18),
-                const AdminSectionTitle('Notifications & dispatch'),
-                const _DispatchSettingsCard(),
+                const _SettingsGroupTitle('PRICING AND OFFERS'),
                 const SizedBox(height: 10),
-                const _NotificationSettingsCard(),
-              ],
-              const SizedBox(height: 18),
-              const AdminSectionTitle('Security'),
-              AdminContentCard(
-                child: Column(
+                _SettingsCard(
                   children: [
-                    adminActionButton(
-                      label: 'Lock workspace',
-                      outlined: true,
-                      onPressed: () =>
-                          context.go('/auth/mpin?mode=unlock&role=admin'),
+                    _SettingsRow(
+                      title: 'Tanker pricing',
+                      onTap: () => context.go('/admin/pricing'),
                     ),
-                    const SizedBox(height: 8),
-                    adminActionButton(
-                      label: 'Sign out',
-                      destructive: true,
-                      onPressed: () => _signOut(context, ref),
+                    _SettingsRow(
+                      title: 'Fees, tax and surcharge',
+                      value: null,
+                      onTap: () => context.go(
+                        '/placeholder/settings-fees-tax-surcharge',
+                      ),
+                    ),
+                    _SettingsRow(
+                      title: 'Coupons',
+                      value: activeCouponCount == null
+                          ? null
+                          : '$activeCouponCount active',
+                      onTap: () => context.go('/admin/coupons'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 10),
+                const _SettingsGroupTitle('OPERATIONS'),
+                const SizedBox(height: 10),
+                _SettingsCard(
+                  children: [
+                    _SettingsRow(
+                      title: 'Time slots and areas',
+                      value: null,
+                      onTap: () =>
+                          context.go('/placeholder/settings-slots-areas'),
+                    ),
+                    _SettingsRow(
+                      title: 'Unassigned alert after',
+                      value: unassignedMinutes.isEmpty
+                          ? null
+                          : '$unassignedMinutes min',
+                      onTap: () =>
+                          context.go('/placeholder/settings-unassigned-alert'),
+                    ),
+                    _SettingsRow(
+                      title: 'Payments and refunds',
+                      onTap: () => context.go('/admin/payments'),
+                    ),
+                    _SettingsRow(
+                      title: 'Reports and audit log',
+                      onTap: () => context.go('/admin/reports'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const _SettingsGroupTitle('ADMIN ALERTS'),
+                const SizedBox(height: 10),
+                _SettingsCard(
+                  children: [
+                    const _SettingsSwitchRow(
+                      title: 'Email alerts',
+                      enabled: false,
+                    ),
+                    const _SettingsSwitchRow(
+                      title: 'WhatsApp alerts',
+                      enabled: false,
+                    ),
+                    _SettingsRow(title: 'Recipients', value: recipientCount),
+                    _SettingsRow(title: 'Alert log', route: '/admin/alerts'),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const _SettingsGroupTitle('ACCESS AND SECURITY'),
+                const SizedBox(height: 10),
+                _SettingsCard(
+                  children: [
+                    const _SettingsRow(
+                      title: 'Admin users and roles',
+                      route: '/admin/users',
+                    ),
+                    const _SettingsSwitchRow(
+                      title: 'Biometric unlock',
+                      enabled: false,
+                    ),
+                  ],
+                ),
+              ] else ...[
+                if (role == AdminRole.finance) ...[
+                  const _SettingsGroupTitle('OPERATIONS'),
+                  const SizedBox(height: 10),
+                  const _SettingsCard(
+                    children: [
+                      _SettingsRow(
+                        title: 'Payments and refunds',
+                        route: '/admin/payments',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                const _SettingsGroupTitle('ACCESS AND SECURITY'),
+                const SizedBox(height: 10),
+                const _SettingsCard(
+                  children: [
+                    _SettingsSwitchRow(
+                      title: 'Biometric unlock',
+                      enabled: false,
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 18),
+              OutlinedButton(
+                onPressed: () => _confirmLogout(context, ref),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFBE123C),
+                  side: const BorderSide(color: Color(0xFFBE123C)),
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text(
+                  'Log out',
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -98,7 +173,26 @@ class AdminSettingsScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('You will need to sign in again.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: adminDanger),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
     try {
       await ref.read(authControllerProvider.notifier).signOut();
       if (context.mounted) context.go('/auth/customer');
@@ -112,259 +206,218 @@ class AdminSettingsScreen extends ConsumerWidget {
   }
 }
 
-class _DispatchSettingsCard extends ConsumerWidget {
-  const _DispatchSettingsCard();
+class _SettingsHeader extends StatelessWidget {
+  const _SettingsHeader({required this.session});
+
+  final AuthSession? session;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(adminDispatchSettingsProvider);
-    return AdminAsyncBody(
-      value: settings,
-      onRetry: () => ref.invalidate(adminDispatchSettingsProvider),
-      builder: (record) => AdminContentCard(
-        padding: EdgeInsets.zero,
-        child: SwitchListTile(
-          title: const Text('Manual dispatch assignment'),
-          subtitle: const Text(
-            'Keep eligible orders in the operations queue for manual assignment.',
+  Widget build(BuildContext context) {
+    final name = session?.name?.trim() ?? '';
+    final email = session?.email?.trim() ?? '';
+    final role = session?.adminRole?.label ?? 'Admin';
+    return Container(
+      width: double.infinity,
+      color: adminPrimary,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      child: Row(
+        children: [
+          ProfileAvatar(
+            name: name,
+            imageUrl: session?.avatarUrl,
+            radius: 21,
+            backgroundColor: Colors.white,
+            foregroundColor: adminPrimary,
           ),
-          value: record['manualAssignmentModeEnabled'] == true,
-          activeThumbColor: adminPrimary,
-          onChanged: (enabled) async {
-            try {
-              await ref
-                  .read(adminManagementRepositoryProvider)
-                  .updateDispatchSettings(enabled);
-              ref.invalidate(adminDispatchSettingsProvider);
-            } catch (error) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      adminErrorMessage(
-                        error,
-                        'Could not update dispatch settings.',
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Settings',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  email.isEmpty ? role : '$role · $email',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFFD8E6E8),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsGroupTitle extends StatelessWidget {
+  const _SettingsGroupTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 0),
+    child: Text(
+      title,
+      style: const TextStyle(
+        color: Color(0xFF566273),
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 1,
+      ),
+    ),
+  );
+}
+
+class _SettingsCard extends StatelessWidget {
+  const _SettingsCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: const Color(0xFFDCE5E8)),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var index = 0; index < children.length; index++) ...[
+          children[index],
+          if (index != children.length - 1)
+            const Divider(height: 1, thickness: 1, color: Color(0xFFE8EEF0)),
+        ],
+      ],
+    ),
+  );
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({required this.title, this.value, this.route, this.onTap});
+
+  final String title;
+  final String? value;
+  final String? route;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final navigate = onTap ?? (route == null ? null : () => context.go(route!));
+    return Material(
+      color: Colors.white,
+      child: InkWell(
+        onTap: navigate,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      color: Color(0xFF0B3A41),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (value != null && value!.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      value!,
+                      textAlign: TextAlign.right,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF566273),
+                        fontSize: 12,
                       ),
                     ),
                   ),
-                );
-              }
-            }
-          },
+                ],
+                if (navigate != null) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: Color(0xFF566273),
+                  ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _ToolLink extends StatelessWidget {
-  const _ToolLink({
-    required this.title,
-    required this.location,
-    required this.icon,
-  });
+class _SettingsSwitchRow extends StatelessWidget {
+  const _SettingsSwitchRow({required this.title, required this.enabled});
 
   final String title;
-  final String location;
-  final IconData icon;
+  final bool enabled;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: ListTile(
-      leading: Icon(icon, color: adminPrimary),
-      title: Text(title, style: const TextStyle(color: adminInk)),
-      trailing: const Icon(Icons.chevron_right, color: adminMuted),
-      onTap: () => context.go(location),
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 44),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: Color(0xFF0B3A41),
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Switch.adaptive(
+            value: false,
+            onChanged: enabled ? (_) {} : null,
+            activeColor: const Color(0xFF047857),
+          ),
+        ],
+      ),
     ),
   );
 }
 
-class _NotificationSettingsCard extends ConsumerWidget {
-  const _NotificationSettingsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(adminNotificationSettingsProvider);
-    return AdminAsyncBody(
-      value: settings,
-      onRetry: () => ref.invalidate(adminNotificationSettingsProvider),
-      builder: (record) {
-        final email = _recipients(record['emailRecipients']);
-        final whatsapp = _recipients(record['whatsappRecipients']);
-        final minutes = record['unassignedAlertMinutes'];
-        return AdminContentCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Unassigned alert after ${minutes ?? '—'} minutes',
-                style: const TextStyle(
-                  color: adminInk,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Email: ${email.isEmpty ? 'Not configured' : email.join(', ')}',
-                style: const TextStyle(color: adminMuted),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'WhatsApp: ${whatsapp.isEmpty ? 'Not configured' : whatsapp.join(', ')}',
-                style: const TextStyle(color: adminMuted),
-              ),
-              const SizedBox(height: 12),
-              adminActionButton(
-                label: 'Edit notification settings',
-                outlined: true,
-                onPressed: () => _editSettings(context, ref, record),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _editSettings(
-    BuildContext context,
-    WidgetRef ref,
-    AdminRecord current,
-  ) async {
-    final minutesController = TextEditingController(
-      text: '${current['unassignedAlertMinutes'] ?? 15}',
-    );
-    final emailController = TextEditingController(
-      text: _recipients(current['emailRecipients']).join(', '),
-    );
-    final whatsappController = TextEditingController(
-      text: _recipients(current['whatsappRecipients']).join(', '),
-    );
-    try {
-      final values = await showDialog<_NotificationSettingsValues>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Notification settings'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: minutesController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Unassigned alert minutes',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: emailController,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Email recipients (comma-separated)',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: whatsappController,
-                  minLines: 2,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'WhatsApp recipients in +E.164 format',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final minutes = int.tryParse(minutesController.text.trim());
-                final email = _parseList(emailController.text);
-                final whatsapp = _parseList(whatsappController.text);
-                if (minutes == null || email.isEmpty || whatsapp.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Complete all settings fields.'),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.pop(
-                  context,
-                  _NotificationSettingsValues(
-                    minutes: minutes,
-                    emails: email,
-                    whatsapp: whatsapp,
-                  ),
-                );
-              },
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      );
-      if (values == null || !context.mounted) return;
-      try {
-        await ref
-            .read(adminManagementRepositoryProvider)
-            .updateNotificationSettings(
-              unassignedAlertMinutes: values.minutes,
-              emailRecipients: values.emails,
-              whatsappRecipients: values.whatsapp,
-            );
-        ref.invalidate(adminNotificationSettingsProvider);
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Notification settings saved.')),
-          );
-        }
-      } catch (error) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                adminErrorMessage(
-                  error,
-                  'Could not save notification settings.',
-                ),
-              ),
-            ),
-          );
-        }
-      }
-    } finally {
-      minutesController.dispose();
-      emailController.dispose();
-      whatsappController.dispose();
-    }
-  }
+String _stringValue(Object? value) {
+  if (value is int) return value.toString();
+  if (value is String) return value;
+  return '';
 }
 
-class _NotificationSettingsValues {
-  const _NotificationSettingsValues({
-    required this.minutes,
-    required this.emails,
-    required this.whatsapp,
-  });
-
-  final int minutes;
-  final List<String> emails;
-  final List<String> whatsapp;
+String? _recipientCount(Object? value) {
+  if (value is! Map) return null;
+  final email = value['emailRecipients'];
+  final whatsapp = value['whatsappRecipients'];
+  final emailCount = email is List ? email.length : 0;
+  final whatsappCount = whatsapp is List ? whatsapp.length : 0;
+  final count = emailCount + whatsappCount;
+  return count == 0 ? null : '$count recipients';
 }
-
-List<String> _recipients(Object? value) =>
-    value is List ? value.whereType<String>().toList() : const [];
-
-List<String> _parseList(String value) => value
-    .split(RegExp(r'[\n,;]+'))
-    .map((item) => item.trim())
-    .where((item) => item.isNotEmpty)
-    .toSet()
-    .toList();

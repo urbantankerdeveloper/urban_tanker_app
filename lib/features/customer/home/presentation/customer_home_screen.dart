@@ -1,14 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/maps/app_map.dart';
+import '../../../../core/maps/map_style_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/profile_avatar.dart';
 import '../../../auth/presentation/auth_controller.dart';
@@ -24,13 +23,12 @@ class CustomerHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
-  static const _defaultCamera = CameraPosition(
-    target: LatLng(20.5937, 78.9629),
+  static const _defaultCamera = AppMapCamera(
+    center: AppMapPoint(20.5937, 78.9629),
     zoom: 5.2,
   );
 
-  final _mapController = Completer<GoogleMapController>();
-  late final Future<String> _mapStyle;
+  final _mapController = AppMapController();
   bool _isLocating = false;
   bool _hasLocationPermission = false;
   String _locationLabel = 'Current location';
@@ -38,7 +36,6 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _mapStyle = rootBundle.loadString('assets/map_style.json');
   }
 
   Future<void> _showCurrentLocation() async {
@@ -65,12 +62,9 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
       }
 
       final position = await Geolocator.getCurrentPosition();
-      final controller = await _mapController.future;
-      await controller.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(position.latitude, position.longitude),
-          15,
-        ),
+      await _mapController.moveTo(
+        AppMapPoint(position.latitude, position.longitude),
+        zoom: 15,
       );
       String label = _locationLabel;
       try {
@@ -110,7 +104,6 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final config = ref.watch(appConfigProvider);
     final session = ref.watch(authControllerProvider).asData?.value;
     final services = ref.watch(customerServicesProvider);
     final orders = ref.watch(customerOrdersProvider);
@@ -124,27 +117,15 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             left: 0,
             right: 0,
             height: mapHeight,
-            child: FutureBuilder<String>(
-              future: _mapStyle,
-              builder: (context, snapshot) {
-                if (!snapshot.hasData || config.googleMapsApiKey.isEmpty) {
-                  return const _MapConfigurationMessage();
-                }
-                return GoogleMap(
-                  initialCameraPosition: _defaultCamera,
-                  style: snapshot.data,
-                  myLocationEnabled: _hasLocationPermission,
-                  myLocationButtonEnabled: false,
-                  compassEnabled: false,
-                  zoomControlsEnabled: false,
-                  mapToolbarEnabled: false,
-                  onMapCreated: (controller) {
-                    if (!_mapController.isCompleted) {
-                      _mapController.complete(controller);
-                    }
-                  },
-                );
-              },
+            child: ref.watch(mapStyleProvider).when(
+              loading: () => const _MapConfigurationMessage(),
+              error: (_, _) => const _MapConfigurationMessage(),
+              data: (mapStyle) => AppMap(
+                initialCamera: _defaultCamera,
+                controller: _mapController,
+                style: mapStyle,
+                myLocationEnabled: _hasLocationPermission,
+              ),
             ),
           ),
           SafeArea(

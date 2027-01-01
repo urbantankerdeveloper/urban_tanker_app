@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:uuid/uuid.dart';
 
 import '../domain/admin_management.dart';
 import '../domain/admin_repository.dart';
@@ -42,17 +43,23 @@ class ApiAdminManagementRepository implements AdminManagementRepository {
 
   @override
   Future<AdminRecord> getPartnerDetail(String type, String id) async {
-    final collection = type == 'application'
-        ? 'partner-applications'
-        : 'vendors';
+    final collection = switch (type) {
+      'application' => 'partner-applications',
+      'driver' => 'drivers',
+      'vehicle' => 'vehicles',
+      _ => 'vendors',
+    };
     return adminRecordMap(await _get('/admin/$collection/$id'));
   }
 
   @override
   Future<List<AdminRecord>> getPartnerDocuments(String type, String id) async {
-    final collection = type == 'application'
-        ? 'partner-applications'
-        : 'vendors';
+    final collection = switch (type) {
+      'application' => 'partner-applications',
+      'driver' => 'drivers',
+      'vehicle' => 'vehicles',
+      _ => 'vendors',
+    };
     return adminRecordRows(await _get('/admin/$collection/$id/documents'));
   }
 
@@ -107,6 +114,150 @@ class ApiAdminManagementRepository implements AdminManagementRepository {
       );
     } else {
       throw ArgumentError.value(type, 'type', 'Unknown partner type');
+    }
+  }
+
+  @override
+  Future<AdminRecord> createVendor({
+    required String name,
+    required String email,
+    required String password,
+    required String phone,
+    required String businessName,
+    required String serviceZone,
+  }) async => adminRecordMap(
+    await _post(
+      '/admin/vendors',
+      data: {
+        'name': name.trim(),
+        'email': email.trim(),
+        'password': password,
+        'phone': phone.trim(),
+        'businessName': businessName.trim(),
+        'serviceZone': serviceZone.trim(),
+      },
+    ),
+  );
+
+  @override
+  Future<AdminRecord> createDriver({
+    required String? vendorId,
+    required String name,
+    required String mobileE164,
+    required String licenceNumber,
+    required AdminPartnerUploadFile profilePhoto,
+    required AdminPartnerUploadFile aadhaarCard,
+    required AdminPartnerUploadFile drivingLicence,
+  }) async {
+    final batchId = const Uuid().v4();
+    final files = await _uploadPartnerDocuments(batchId, {
+      'profile_photo': profilePhoto,
+      'aadhaar_card': aadhaarCard,
+      'driving_licence': drivingLicence,
+    });
+    late final Object? response;
+    try {
+      response = await _post(
+        '/admin/drivers',
+        data: {
+          'vendorId': ?vendorId,
+          'name': name.trim(),
+          'mobileE164': mobileE164.trim(),
+          'licenceNumber': licenceNumber.trim(),
+          'uploadBatchId': batchId,
+          'documents': [
+            for (final file in files)
+              {'documentType': file.documentType, 'objectKey': file.objectKey},
+          ],
+        },
+      );
+    } on AdminRequestFailure {
+      await _cleanupPartnerDocuments(files);
+      rethrow;
+    }
+    return adminRecordMap(response);
+  }
+
+  @override
+  Future<AdminRecord> createVehicle({
+    required String? vendorId,
+    required String registrationNumber,
+    required int capacityLitres,
+    required AdminPartnerUploadFile registrationCertificate,
+    required AdminPartnerUploadFile insuranceCopy,
+  }) async {
+    final batchId = const Uuid().v4();
+    final files = await _uploadPartnerDocuments(batchId, {
+      'vehicle_rc': registrationCertificate,
+      'vehicle_insurance': insuranceCopy,
+    });
+    late final Object? response;
+    try {
+      response = await _post(
+        '/admin/vehicles',
+        data: {
+          'vendorId': ?vendorId,
+          'registrationNumber': registrationNumber.trim(),
+          'capacityLitres': capacityLitres,
+          'uploadBatchId': batchId,
+          'documents': [
+            for (final file in files)
+              {'documentType': file.documentType, 'objectKey': file.objectKey},
+          ],
+        },
+      );
+    } on AdminRequestFailure {
+      await _cleanupPartnerDocuments(files);
+      rethrow;
+    }
+    return adminRecordMap(response);
+  }
+
+  @override
+  Future<void> updatePartnerVendor({
+    required String type,
+    required String id,
+    required String? vendorId,
+  }) async {
+    if (type != 'drivers' && type != 'vehicles') {
+      throw ArgumentError.value(
+        type,
+        'type',
+        'Only drivers and vehicles can be linked to a vendor',
+      );
+    }
+    await _patch('/admin/$type/$id', data: {'vendorId': vendorId});
+  }
+
+  @override
+  Future<void> updatePartnerDocuments({
+    required String type,
+    required String id,
+    required Map<String, AdminPartnerUploadFile> documents,
+  }) async {
+    if (type != 'driver' && type != 'vehicle') {
+      throw ArgumentError.value(
+        type,
+        'type',
+        'Only drivers and vehicles have required document uploads',
+      );
+    }
+    final batchId = const Uuid().v4();
+    final files = await _uploadPartnerDocuments(batchId, documents);
+    try {
+      await _patch(
+        '/admin/${type}s/$id/documents',
+        data: {
+          'uploadBatchId': batchId,
+          'documents': [
+            for (final file in files)
+              {'documentType': file.documentType, 'objectKey': file.objectKey},
+          ],
+        },
+      );
+    } on AdminRequestFailure {
+      await _cleanupPartnerDocuments(files);
+      rethrow;
     }
   }
 
@@ -370,6 +521,76 @@ class ApiAdminManagementRepository implements AdminManagementRepository {
     }
   }
 
+  Future<List<_UploadedPartnerDocument>> _uploadPartnerDocuments(
+    String batchId,
+    Map<String, AdminPartnerUploadFile> documents,
+  ) async {
+    final uploaded = <_UploadedPartnerDocument>[];
+    try {
+      for (final entry in documents.entries) {
+        final extension = entry.value.fileName.split('.').last.toLowerCase();
+        final relativePath =
+            'admin-partners/$batchId/${entry.key}-${const Uuid().v4()}.$extension';
+        final signed = adminRecordMap(
+          await _post(
+            '/uploads/signed-url',
+            data: {
+              'path': relativePath,
+              'bucket': 'urban-tanker-documents',
+              'contentType': entry.value.contentType,
+              'size': entry.value.bytes.length,
+            },
+          ),
+        );
+        final objectKey = signed['path'];
+        final signedUrl = signed['signedUrl'];
+        if (objectKey is! String ||
+            !objectKey.endsWith(relativePath) ||
+            signedUrl is! String ||
+            signedUrl.isEmpty) {
+          throw const FormatException(
+            'The document upload could not be prepared.',
+          );
+        }
+        final item = _UploadedPartnerDocument(
+          documentType: entry.key,
+          objectKey: objectKey,
+          relativePath: relativePath,
+        );
+        uploaded.add(item);
+        await Dio().put<Object?>(
+          signedUrl,
+          data: entry.value.bytes,
+          options: Options(contentType: entry.value.contentType),
+        );
+      }
+      return uploaded;
+    } on DioException catch (error) {
+      await _cleanupPartnerDocuments(uploaded);
+      throw _failure(error);
+    } on AdminRequestFailure {
+      await _cleanupPartnerDocuments(uploaded);
+      rethrow;
+    } on FormatException {
+      await _cleanupPartnerDocuments(uploaded);
+      rethrow;
+    }
+  }
+
+  Future<void> _cleanupPartnerDocuments(
+    List<_UploadedPartnerDocument> files,
+  ) async {
+    for (final file in files) {
+      try {
+        await _dio.delete<void>(
+          '/uploads/urban-tanker-documents/${file.relativePath}',
+        );
+      } on DioException catch (error) {
+        throw _failure(error);
+      }
+    }
+  }
+
   AdminRequestFailure _failure(DioException error) {
     final statusCode = error.response?.statusCode;
     final body = error.response?.data;
@@ -392,6 +613,18 @@ class ApiAdminManagementRepository implements AdminManagementRepository {
       offline: offline,
     );
   }
+}
+
+class _UploadedPartnerDocument {
+  const _UploadedPartnerDocument({
+    required this.documentType,
+    required this.objectKey,
+    required this.relativePath,
+  });
+
+  final String documentType;
+  final String objectKey;
+  final String relativePath;
 }
 
 String _string(Object? value) => value is String ? value : '';

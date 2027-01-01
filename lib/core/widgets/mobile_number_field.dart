@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class MobileNumberField extends StatelessWidget {
   const MobileNumberField({
@@ -18,7 +19,7 @@ class MobileNumberField extends StatelessWidget {
       children: [
         Text(label, style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 6),
-        TextFormField(
+        ShadInputFormField(
           controller: controller,
           keyboardType: TextInputType.phone,
           textInputAction: TextInputAction.done,
@@ -27,15 +28,13 @@ class MobileNumberField extends StatelessWidget {
             LengthLimitingTextInputFormatter(10),
           ],
           validator: (value) {
-            if (value == null || !RegExp(r'^\d{10}$').hasMatch(value)) {
+            if (!RegExp(r'^\d{10}$').hasMatch(value)) {
               return 'Enter a valid 10-digit mobile number.';
             }
             return null;
           },
-          decoration: const InputDecoration(
-            hintText: '10-digit mobile number',
-            prefixText: '+91  ',
-          ),
+          placeholder: const Text('10-digit mobile number'),
+          leading: const Text('+91  '),
         ),
       ],
     );

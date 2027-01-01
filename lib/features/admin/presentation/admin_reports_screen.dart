@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_select.dart';
 import '../domain/admin_management.dart';
 import 'admin_components.dart';
 import 'admin_repository_provider.dart';
@@ -37,20 +38,14 @@ class _AdminReportsScreenState extends ConsumerState<AdminReportsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const AdminSectionTitle('Report parameters'),
-                  DropdownButtonFormField<String>(
-                    initialValue: _type,
-                    decoration: const InputDecoration(labelText: 'Report'),
-                    items: const [
-                      DropdownMenuItem(value: 'orders', child: Text('Orders')),
-                      DropdownMenuItem(
-                        value: 'vendors',
-                        child: Text('Vendors'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'revenue',
-                        child: Text('Revenue'),
-                      ),
-                    ],
+                  AppSelect<String>(
+                    value: _type,
+                    label: 'Report',
+                    items: const {
+                      'orders': 'Orders',
+                      'vendors': 'Vendors',
+                      'revenue': 'Revenue',
+                    },
                     onChanged: (value) {
                       if (value != null) setState(() => _type = value);
                     },

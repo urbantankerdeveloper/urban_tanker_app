@@ -50,10 +50,10 @@ void main() {
       find.text('Tanker services, booked and tracked in one place.'),
       findsOneWidget,
     );
-    expect(find.text('Continue with email or username'), findsOneWidget);
+    expect(find.text('Continue with Email or Username'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Continue with email or username'));
-    await tester.tap(find.text('Continue with email or username'));
+    await tester.ensureVisible(find.text('Continue with Email or Username'));
+    await tester.tap(find.text('Continue with Email or Username'));
     await tester.pumpAndSettle();
 
     expect(find.text('Log in with email or username'), findsOneWidget);

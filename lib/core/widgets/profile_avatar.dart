@@ -59,6 +59,11 @@ class ProfileAvatar extends StatelessWidget {
                   child: Image.network(
                     url,
                     fit: BoxFit.cover,
+                    cacheWidth: (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    cacheHeight:
+                        (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+                            .round(),
                     errorBuilder: (context, error, stackTrace) =>
                         Center(child: fallback),
                   ),

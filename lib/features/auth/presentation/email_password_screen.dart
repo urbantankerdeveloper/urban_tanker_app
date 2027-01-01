@@ -42,9 +42,6 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
       return;
     }
     setState(() => _emailVerificationRequired = false);
-    final requestedRole = userRoleFromRouteSegment(
-      GoRouterState.of(context).uri.queryParameters['addRole'],
-    );
     AuthResult result;
     try {
       result = await ref
@@ -52,7 +49,6 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
           .signInWithPassword(
             identifier: _identifierController.text,
             password: _passwordController.text,
-            requestedRole: requestedRole,
           );
     } on EmailVerificationRequiredException {
       if (mounted) setState(() => _emailVerificationRequired = true);
@@ -68,10 +64,6 @@ class _EmailPasswordScreenState extends ConsumerState<EmailPasswordScreen> {
         await context.push<void>('/auth/admin-mfa', extra: challenge);
         break;
       case Authenticated(:final session):
-        if (requestedRole == null && session.roles.length > 1) {
-          context.go('/auth/role-picker');
-          break;
-        }
         context.go('/auth/mpin?mode=setup&role=${session.role.routeSegment}');
         break;
     }

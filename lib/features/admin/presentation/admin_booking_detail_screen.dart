@@ -70,7 +70,7 @@ class _AdminBookingDetailScreenState
     }.contains(summary.status);
     final payment = detail.payment;
     final canRefund =
-        adminRole == AdminRole.superAdmin &&
+        (adminRole == AdminRole.superAdmin || adminRole == AdminRole.finance) &&
         payment != null &&
         payment.status == 'paid' &&
         payment.remainingRefundPaise > 0;

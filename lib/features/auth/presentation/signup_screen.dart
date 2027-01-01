@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_select.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../../../core/widgets/urban_tanker_wordmark.dart';
@@ -375,17 +376,12 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       ?.copyWith(color: AppColors.muted),
                 ),
                 const SizedBox(height: 18),
-                DropdownButtonFormField<UserRole>(
-                  initialValue: _selectedRole,
-                  decoration: const InputDecoration(labelText: 'Account type'),
-                  items: UserRole.values
-                      .map(
-                        (role) => DropdownMenuItem(
-                          value: role,
-                          child: Text(role.label),
-                        ),
-                      )
-                      .toList(growable: false),
+                AppSelect<UserRole>(
+                  value: _selectedRole,
+                  label: 'Account type',
+                  items: {
+                    for (final role in UserRole.values) role: role.label,
+                  },
                   onChanged: (role) {
                     if (role != null) setState(() => _selectedRole = role);
                   },

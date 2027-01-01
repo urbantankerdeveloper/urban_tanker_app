@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/maps/app_map.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../booking/domain/customer_repository.dart';
 import '../../booking/domain/customer_service.dart';
@@ -39,11 +39,10 @@ class _CustomerTrackingScreenState
     'delivered',
   ];
 
-  final _mapController = Completer<GoogleMapController>();
+  final _mapController = AppMapController();
   final _reviewController = TextEditingController();
   late final Future<String> _mapStyle;
   Timer? _refreshTimer;
-  Timer? _otpTimer;
   io.Socket? _socket;
   CustomerTracking? _tracking;
   String? _deliveryOtp;
@@ -54,7 +53,6 @@ class _CustomerTrackingScreenState
   bool _requestingOtp = false;
   bool _submittingRating = false;
   bool _otpHidden = false;
-  int _otpSeconds = 300;
 
   @override
   void initState() {
@@ -65,19 +63,12 @@ class _CustomerTrackingScreenState
       const Duration(seconds: 15),
       (_) => unawaited(_refreshTracking()),
     );
-    _otpTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      if (_otpSeconds > 0) {
-        setState(() => _otpSeconds--);
-      }
-    });
     _connectLiveUpdates();
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
-    _otpTimer?.cancel();
     _socket?.disconnect();
     _socket?.dispose();
     _reviewController.dispose();
@@ -137,13 +128,11 @@ class _CustomerTrackingScreenState
   Future<void> _moveMap(CustomerTracking tracking) async {
     if (!tracking.trackingAvailable ||
         tracking.latitude == null ||
-        tracking.longitude == null ||
-        !_mapController.isCompleted) {
+        tracking.longitude == null) {
       return;
     }
-    final controller = await _mapController.future;
-    await controller.animateCamera(
-      CameraUpdate.newLatLng(LatLng(tracking.latitude!, tracking.longitude!)),
+    await _mapController.moveTo(
+      AppMapPoint(tracking.latitude!, tracking.longitude!),
     );
   }
 
@@ -160,7 +149,6 @@ class _CustomerTrackingScreenState
         setState(() {
           _deliveryOtp = code;
           _otpHidden = false;
-          _otpSeconds = 300;
         });
       }
     } on CustomerRequestException catch (error) {
@@ -202,7 +190,6 @@ class _CustomerTrackingScreenState
   @override
   Widget build(BuildContext context) {
     final tracking = _tracking;
-    final config = ref.watch(appConfigProvider);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -247,76 +234,63 @@ class _CustomerTrackingScreenState
                   child: FutureBuilder<String>(
                     future: _mapStyle,
                     builder: (context, snapshot) {
-                      if (config.googleMapsApiKey.isEmpty ||
-                          !snapshot.hasData) {
+                      if (!snapshot.hasData) {
                         return const _TrackingMapMessage();
                       }
                       final target =
                           tracking.trackingAvailable &&
                               tracking.latitude != null &&
                               tracking.longitude != null
-                          ? LatLng(tracking.latitude!, tracking.longitude!)
+                          ? AppMapPoint(
+                              tracking.latitude!,
+                              tracking.longitude!,
+                            )
                           : tracking.customerLatitude != null &&
                                 tracking.customerLongitude != null
-                          ? LatLng(
+                          ? AppMapPoint(
                               tracking.customerLatitude!,
                               tracking.customerLongitude!,
                             )
-                          : const LatLng(20.5937, 78.9629);
-                      final markers = <Marker>{};
+                          : const AppMapPoint(20.5937, 78.9629);
+                      final markers = <AppMapMarker>[];
                       if (tracking.trackingAvailable &&
                           tracking.latitude != null &&
                           tracking.longitude != null) {
                         markers.add(
-                          Marker(
-                            markerId: const MarkerId('delivery-partner'),
-                            position: LatLng(
+                          AppMapMarker(
+                            id: 'delivery-partner',
+                            point: AppMapPoint(
                               tracking.latitude!,
                               tracking.longitude!,
                             ),
-                            icon: BitmapDescriptor.defaultMarkerWithHue(
-                              BitmapDescriptor.hueAzure,
-                            ),
-                            infoWindow: InfoWindow(
-                              title: tracking.driver ?? 'Delivery partner',
-                              snippet: tracking.vehicle,
-                            ),
+                            color: AppColors.aqua,
+                            title: tracking.driver ?? 'Delivery partner',
+                            subtitle: tracking.vehicle,
                           ),
                         );
                       }
                       if (tracking.customerLatitude != null &&
                           tracking.customerLongitude != null) {
                         markers.add(
-                          Marker(
-                            markerId: const MarkerId('delivery-site'),
-                            position: LatLng(
+                          AppMapMarker(
+                            id: 'delivery-site',
+                            point: AppMapPoint(
                               tracking.customerLatitude!,
                               tracking.customerLongitude!,
                             ),
-                            icon: BitmapDescriptor.defaultMarkerWithHue(
-                              BitmapDescriptor.hueGreen,
-                            ),
-                            infoWindow: const InfoWindow(
-                              title: 'Delivery site',
-                            ),
+                            color: AppColors.teal700,
+                            title: 'Delivery site',
                           ),
                         );
                       }
-                      return GoogleMap(
-                        initialCameraPosition: CameraPosition(
-                          target: target,
+                      return AppMap(
+                        initialCamera: AppMapCamera(
+                          center: target,
                           zoom: tracking.trackingAvailable ? 14 : 11,
                         ),
+                        controller: _mapController,
                         style: snapshot.data,
                         markers: markers,
-                        myLocationButtonEnabled: false,
-                        compassEnabled: false,
-                        zoomControlsEnabled: false,
-                        onMapCreated: (controller) {
-                          if (!_mapController.isCompleted) {
-                            _mapController.complete(controller);
-                          }
-                        },
                       );
                     },
                   ),
@@ -341,7 +315,6 @@ class _CustomerTrackingScreenState
                           isLoading: _requestingOtp,
                           onRequest: _requestOtp,
                           isHidden: _otpHidden,
-                          secondsRemaining: _otpSeconds,
                           onToggleHidden: () =>
                               setState(() => _otpHidden = !_otpHidden),
                         ),
@@ -581,13 +554,12 @@ class _LocationPendingCard extends StatelessWidget {
   }
 }
 
-class _DeliveryOtpCard extends StatelessWidget {
+class _DeliveryOtpCard extends StatefulWidget {
   const _DeliveryOtpCard({
     required this.code,
     required this.isLoading,
     required this.onRequest,
     required this.isHidden,
-    required this.secondsRemaining,
     required this.onToggleHidden,
   });
 
@@ -595,8 +567,48 @@ class _DeliveryOtpCard extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onRequest;
   final bool isHidden;
-  final int secondsRemaining;
   final VoidCallback onToggleHidden;
+
+  @override
+  State<_DeliveryOtpCard> createState() => _DeliveryOtpCardState();
+}
+
+class _DeliveryOtpCardState extends State<_DeliveryOtpCard> {
+  Timer? _timer;
+  int _secondsRemaining = 300;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DeliveryOtpCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.code != widget.code) {
+      _secondsRemaining = 300;
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    if (widget.code == null) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _secondsRemaining == 0) {
+        _timer?.cancel();
+        return;
+      }
+      setState(() => _secondsRemaining--);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -617,16 +629,16 @@ class _DeliveryOtpCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            code == null
+            widget.code == null
                 ? 'Request your one-time code and share it only when the delivery is complete.'
                 : 'Share this one-time code with your delivery partner after checking the delivery.',
             style: const TextStyle(color: AppColors.muted),
           ),
           const SizedBox(height: 12),
-          if (code == null)
+          if (widget.code == null)
             OutlinedButton(
-              onPressed: isLoading ? null : onRequest,
-              child: Text(isLoading ? 'Requesting…' : 'Get delivery OTP'),
+              onPressed: widget.isLoading ? null : widget.onRequest,
+              child: Text(widget.isLoading ? 'Requesting…' : 'Get delivery OTP'),
             )
           else ...[
             Container(
@@ -638,7 +650,7 @@ class _DeliveryOtpCard extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: Text(
-                isHidden ? '••••' : code!,
+                widget.isHidden ? '••••' : widget.code!,
                 style: const TextStyle(
                   color: AppColors.white,
                   fontFamily: 'IBMPlexMono',
@@ -652,27 +664,28 @@ class _DeliveryOtpCard extends StatelessWidget {
             Row(
               children: [
                 TextButton.icon(
-                  onPressed: onToggleHidden,
+                  onPressed: widget.onToggleHidden,
                   icon: Icon(
-                    isHidden
+                    widget.isHidden
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                   ),
-                  label: Text(isHidden ? 'Show OTP' : 'Hide OTP'),
+                  label: Text(widget.isHidden ? 'Show OTP' : 'Hide OTP'),
                 ),
                 const Spacer(),
                 TextButton.icon(
-                  onPressed: () =>
-                      Clipboard.setData(ClipboardData(text: code!)),
+                  onPressed: () => Clipboard.setData(
+                    ClipboardData(text: widget.code!),
+                  ),
                   icon: const Icon(Icons.copy_rounded, size: 17),
                   label: const Text('Copy'),
                 ),
                 TextButton(
-                  onPressed: secondsRemaining == 0 ? onRequest : null,
+                  onPressed: _secondsRemaining == 0 ? widget.onRequest : null,
                   child: Text(
-                    secondsRemaining == 0
+                    _secondsRemaining == 0
                         ? 'Resend'
-                        : 'Resend in ${secondsRemaining ~/ 60}:${(secondsRemaining % 60).toString().padLeft(2, '0')}',
+                        : 'Resend in ${_secondsRemaining ~/ 60}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}',
                   ),
                 ),
               ],

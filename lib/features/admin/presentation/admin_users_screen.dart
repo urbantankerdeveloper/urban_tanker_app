@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/app_select.dart';
 import '../domain/admin_management.dart';
 import 'admin_components.dart';
 import 'admin_repository_provider.dart';
@@ -136,27 +137,20 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             ),
           ] else if (!isRequest) ...[
             const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              initialValue: _roleValue(user['admin_role']),
-              decoration: const InputDecoration(labelText: 'Admin role'),
-              items: const [
-                DropdownMenuItem(
-                  value: 'super_admin',
-                  child: Text('Super admin'),
-                ),
-                DropdownMenuItem(
-                  value: 'operations',
-                  child: Text('Operations'),
-                ),
-                DropdownMenuItem(value: 'finance', child: Text('Finance')),
-              ],
-              onChanged: _busyId == id
-                  ? null
-                  : (role) {
-                      if (role != null && role != user['admin_role']) {
-                        _updateRole(id, role);
-                      }
-                    },
+            AppSelect<String>(
+              value: _roleValue(user['admin_role']),
+              label: 'Admin role',
+              items: const {
+                'super_admin': 'Super admin',
+                'operations': 'Operations',
+                'finance': 'Finance',
+              },
+              onChanged: (role) {
+                if (_busyId == id || role == null || role == user['admin_role']) {
+                  return;
+                }
+                _updateRole(id, role);
+              },
             ),
             const SizedBox(height: 10),
             adminActionButton(

@@ -320,14 +320,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
           _orDivider(context),
           const SizedBox(height: 16),
           OutlinedButton(
-            onPressed: () =>
-                context.push<void>('/auth/password?role=${_role.routeSegment}'),
+            onPressed: () => context.push<void>('/auth/password'),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.ink,
               minimumSize: const Size.fromHeight(46),
               side: const BorderSide(color: AppColors.line),
             ),
-            child: const Text('Continue with email or username'),
+            child: const Text('Continue with Email or Username'),
           ),
           TextButton(
             onPressed: () => context.go('/auth/signup'),
@@ -414,7 +413,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               minimumSize: const Size.fromHeight(46),
               side: const BorderSide(color: AppColors.line),
             ),
-            child: const Text('Continue with email or username'),
+            child: const Text('Continue with Email or Username'),
           ),
           TextButton(
             onPressed: () => context.go('/auth/signup'),

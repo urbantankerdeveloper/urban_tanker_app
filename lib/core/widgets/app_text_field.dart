@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 class AppTextField extends StatelessWidget {
   const AppTextField({
@@ -31,17 +32,18 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
+    return ShadInputFormField(
       controller: controller,
+      label: Text(label),
+      placeholder: hintText == null ? null : Text(hintText!),
       keyboardType: keyboardType,
       obscureText: obscureText,
       textInputAction: textInputAction,
       textCapitalization: textCapitalization,
       onChanged: onChanged,
-      validator: validator,
+      validator: (value) => validator?.call(value),
       inputFormatters: inputFormatters,
       maxLength: maxLength,
-      decoration: InputDecoration(labelText: label, hintText: hintText),
     );
   }
 }

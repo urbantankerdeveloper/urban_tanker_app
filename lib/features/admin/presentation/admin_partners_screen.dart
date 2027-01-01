@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/admin_management.dart';
 import '../domain/admin_repository.dart';
 import 'admin_components.dart';
+import 'admin_partner_creation_dialog.dart';
 import 'admin_repository_provider.dart';
 
 class AdminPartnersScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
 
   String _type = 'pending';
   String? _busyId;
+  bool _creating = false;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +41,7 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
           height: 58,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
             children: [
               for (final tab in _tabs)
                 Padding(
@@ -50,6 +52,17 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
                     onTap: () => setState(() => _type = tab.$2),
                   ),
                 ),
+              PopupMenuButton<String>(
+                tooltip: 'Add partner',
+                enabled: !_creating,
+                icon: const Icon(Icons.add_circle_outline, color: adminPrimary),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: 'vendors', child: Text('Add vendor')),
+                  PopupMenuItem(value: 'drivers', child: Text('Add driver')),
+                  PopupMenuItem(value: 'vehicles', child: Text('Add vehicle')),
+                ],
+                onSelected: _addPartner,
+              ),
             ],
           ),
         ),
@@ -108,18 +121,21 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
       'vendors' =>
         '${_text(record, 'service_zone', 'Service zone not set')} · ${_text(record, 'phone_masked', 'Mobile not provided')}',
       'drivers' =>
-        'Driver · ${_text(record, 'mobile_masked', 'Mobile not provided')}',
-      _ => '${_capacity(record['capacity_litres'])} · ${_label(status)}',
+        'Driver · ${_text(record, 'mobile_masked', 'Mobile not provided')} · ${_vendorLabel(record)}',
+      _ =>
+        '${_capacity(record['capacity_litres'])} · ${_label(status)} · ${_vendorLabel(record)}',
     };
-    final canOpen = _type == 'pending' || _type == 'vendors';
     return AdminContentCard(
       padding: EdgeInsets.zero,
       child: InkWell(
-        onTap: canOpen
-            ? () => context.push(
-                '/admin/partners/${_type == 'pending' ? 'application' : 'vendor'}/$id',
-              )
-            : null,
+        onTap: () => context.push(
+          '/admin/partners/${switch (_type) {
+            'pending' => 'application',
+            'vendors' => 'vendor',
+            'drivers' => 'driver',
+            _ => 'vehicle',
+          }}/$id',
+        ),
         borderRadius: BorderRadius.circular(18),
         child: Padding(
           padding: const EdgeInsets.all(15),
@@ -129,6 +145,10 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (_type == 'drivers') ...[
+                    _driverAvatar(record),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: Text(
                       title,
@@ -151,11 +171,10 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  if (canOpen)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 6),
-                      child: Icon(Icons.chevron_right, color: adminMuted),
-                    ),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 6),
+                    child: Icon(Icons.chevron_right, color: adminMuted),
+                  ),
                 ],
               ),
               const SizedBox(height: 3),
@@ -204,9 +223,38 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
                       : () => _changeStatus(record, 'approved'),
                 ),
               ],
+              if (_type == 'drivers' || _type == 'vehicles') ...[
+                const SizedBox(height: 8),
+                adminActionButton(
+                  label: _text(record, 'vendor_id').isEmpty
+                      ? 'Assign vendor'
+                      : 'Change vendor',
+                  outlined: true,
+                  onPressed: _busyId == id
+                      ? null
+                      : () => _changeAssetVendor(record),
+                ),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _driverAvatar(AdminRecord record) {
+    final url = Uri.tryParse(_text(record, 'profile_photo_url'));
+    if (url == null || url.scheme != 'https') {
+      return const CircleAvatar(radius: 22, child: Icon(Icons.person_outline));
+    }
+    return ClipOval(
+      child: Image.network(
+        url.toString(),
+        width: 44,
+        height: 44,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) =>
+            const CircleAvatar(radius: 22, child: Icon(Icons.person_outline)),
       ),
     );
   }
@@ -238,6 +286,116 @@ class _AdminPartnersScreenState extends ConsumerState<AdminPartnersScreen> {
       }
       ref.invalidate(adminPartnerRowsProvider(_type));
       _message('Partner status updated.');
+    } catch (error) {
+      _message(_failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _addPartner(String type) async {
+    if (_creating) return;
+    setState(() => _creating = true);
+    try {
+      final repository = ref.read(adminManagementRepositoryProvider);
+      var vendors = const <AdminRecord>[];
+      String? vendorLoadError;
+      if (type != 'vendors') {
+        try {
+          vendors = await repository.getPartnerRows('vendors');
+        } catch (error) {
+          vendorLoadError = _failureMessage(error);
+        }
+      }
+      if (!mounted) return;
+
+      final creation = await showDialog<AdminPartnerCreation>(
+        context: context,
+        builder: (context) => AdminPartnerCreationDialog(
+          type: type,
+          vendors: vendors,
+          vendorLoadError: vendorLoadError,
+        ),
+      );
+      if (creation == null || !mounted) return;
+
+      if (creation is AdminVendorCreation) {
+        await repository.createVendor(
+          name: creation.name,
+          email: creation.email,
+          password: creation.password,
+          phone: creation.phone,
+          businessName: creation.businessName,
+          serviceZone: creation.serviceZone,
+        );
+      } else if (creation is AdminDriverCreation) {
+        await repository.createDriver(
+          vendorId: creation.vendorId,
+          name: creation.name,
+          mobileE164: creation.mobileE164,
+          licenceNumber: creation.licenceNumber,
+          profilePhoto: creation.profilePhoto,
+          aadhaarCard: creation.aadhaarCard,
+          drivingLicence: creation.drivingLicence,
+        );
+      } else if (creation is AdminVehicleCreation) {
+        await repository.createVehicle(
+          vendorId: creation.vendorId,
+          registrationNumber: creation.registrationNumber,
+          capacityLitres: creation.capacityLitres,
+          registrationCertificate: creation.registrationCertificate,
+          insuranceCopy: creation.insuranceCopy,
+        );
+      }
+
+      ref.invalidate(adminPartnerRowsProvider(type));
+      _message('${_singular(type)} created and marked pending approval.');
+    } catch (error) {
+      _message(_failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<void> _changeAssetVendor(AdminRecord record) async {
+    final type = _type;
+    final id = _text(record, 'id');
+    final currentVendorId = _text(record, 'vendor_id');
+    final normalizedVendorId = currentVendorId.isEmpty ? null : currentVendorId;
+    if (type != 'drivers' && type != 'vehicles') return;
+    setState(() => _busyId = id);
+    try {
+      final repository = ref.read(adminManagementRepositoryProvider);
+      final vendors = await repository.getPartnerRows('vendors');
+      if (!mounted) return;
+      if (vendors.isEmpty && normalizedVendorId == null) {
+        _message('Create a vendor before assigning this asset.');
+        return;
+      }
+
+      final choice = await showDialog<AdminPartnerVendorChoice>(
+        context: context,
+        builder: (context) => AdminPartnerVendorDialog(
+          vendors: vendors,
+          currentVendorId: normalizedVendorId,
+          allowUnassigned: type != 'drivers' || record['has_account'] != true,
+        ),
+      );
+      if (choice == null || choice.vendorId == normalizedVendorId || !mounted) {
+        return;
+      }
+
+      await repository.updatePartnerVendor(
+        type: type,
+        id: id,
+        vendorId: choice.vendorId,
+      );
+      ref.invalidate(adminPartnerRowsProvider(type));
+      _message(
+        choice.vendorId == null
+            ? '${_singular(type)} is now unassigned.'
+            : '${_singular(type)} linked to vendor.',
+      );
     } catch (error) {
       _message(_failureMessage(error));
     } finally {
@@ -301,6 +459,21 @@ String _label(String value) => value
     .where((part) => part.isNotEmpty)
     .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
     .join(' ');
+
+String _singular(String type) => switch (type) {
+  'vendors' => 'vendor',
+  'drivers' => 'driver',
+  'vehicles' => 'vehicle',
+  _ => type,
+};
+
+String _vendorLabel(AdminRecord record) {
+  final vendor = record['vendors'];
+  if (vendor is Map && vendor['business_name'] is String) {
+    return vendor['business_name'] as String;
+  }
+  return _text(record, 'vendor_id').isEmpty ? 'Unassigned' : 'Vendor assigned';
+}
 
 String _capacity(Object? value) {
   final litres = value is num ? value.toInt() : 0;

@@ -20,6 +20,28 @@ void main() {
     expect(find.text('Change profile picture'), findsOneWidget);
   });
 
+  testWidgets(
+    'shows an existing signed-in profile photo if profile data omits it',
+    (tester) async {
+      const avatarUrl = 'https://images.example.test/driver-photo.jpg';
+      await _pumpProfileScreen(
+        tester,
+        _FakeAccountProfileRepository(),
+        sessionAvatarUrl: avatarUrl,
+      );
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is NetworkImage &&
+              (widget.image as NetworkImage).url == avatarUrl,
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('requires phone OTP before saving a changed number', (
     tester,
   ) async {
@@ -101,13 +123,16 @@ void main() {
 
 Future<void> _pumpProfileScreen(
   WidgetTester tester,
-  _FakeAccountProfileRepository repository,
-) async {
+  _FakeAccountProfileRepository repository, {
+  String? sessionAvatarUrl,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         accountProfileRepositoryProvider.overrideWithValue(repository),
-        authControllerProvider.overrideWith(_TestAuthController.new),
+        authControllerProvider.overrideWith(
+          () => _TestAuthController(avatarUrl: sessionAvatarUrl),
+        ),
       ],
       child: MaterialApp(
         home: Consumer(
@@ -182,11 +207,16 @@ class _FakeAccountProfileRepository implements AccountProfileRepository {
 }
 
 class _TestAuthController extends AuthController {
+  _TestAuthController({this.avatarUrl});
+
+  final String? avatarUrl;
+
   @override
-  Future<AuthSession?> build() async => const AuthSession(
+  Future<AuthSession?> build() async => AuthSession(
     role: UserRole.customer,
     method: AuthMethod.password,
     name: 'Test User',
     email: 'test@example.com',
+    avatarUrl: avatarUrl,
   );
 }

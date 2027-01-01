@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_dialog.dart';
 
 class SixDigitOtpDialog extends StatefulWidget {
   const SixDigitOtpDialog({
@@ -78,8 +79,8 @@ class _SixDigitOtpDialogState extends State<SixDigitOtpDialog> {
   @override
   Widget build(BuildContext context) {
     final complete = _digits.every((digit) => digit.isNotEmpty);
-    return AlertDialog(
-      title: Text(widget.title),
+    return AppDialog(
+      title: widget.title,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

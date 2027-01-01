@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../core/theme/app_shad_theme.dart';
 import '../../../features/auth/domain/entities/auth_session.dart';
 import '../../../features/auth/presentation/auth_controller.dart';
 
@@ -174,9 +176,12 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen>
           scaffoldBackgroundColor: const Color(0xFFF1F5F9),
           textTheme: Theme.of(context).textTheme.apply(fontFamily: 'Inter'),
         ),
-        child: Scaffold(
-          body: SafeArea(child: widget.child),
-          bottomNavigationBar: _buildNavigation(session.adminRole),
+        child: ShadTheme(
+          data: AppShadTheme.admin,
+          child: Scaffold(
+            body: SafeArea(child: widget.child),
+            bottomNavigationBar: _buildNavigation(session.adminRole),
+          ),
         ),
       ),
     );

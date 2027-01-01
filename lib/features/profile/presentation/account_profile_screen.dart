@@ -83,7 +83,9 @@ class _AccountProfileScreenState extends ConsumerState<AccountProfileScreen> {
         _phoneController.text = profile.phone;
         _originalEmail = profile.email;
         _originalPhone = profile.phone;
-        _avatarUrl = profile.avatarUrl;
+        _avatarUrl =
+            profile.avatarUrl ??
+            ref.read(authControllerProvider).asData?.value?.avatarUrl;
         _loading = false;
         _loadFailed = false;
       });

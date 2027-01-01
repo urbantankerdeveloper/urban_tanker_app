@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../domain/admin_management.dart';
 import '../domain/admin_repository.dart';
 import 'admin_components.dart';
+import 'admin_partner_creation_dialog.dart';
 import 'admin_repository_provider.dart';
 
 class AdminPartnerDetailScreen extends ConsumerStatefulWidget {
@@ -56,13 +57,19 @@ class _AdminPartnerDetailScreenState
 
   Widget _content(AdminRecord detail) {
     final isApplication = widget.type == 'application';
+    final isDriver = widget.type == 'driver';
+    final isVehicle = widget.type == 'vehicle';
     final vehicles = _recordList(detail['vehicles']);
     final drivers = _recordList(detail['drivers']);
     final documents = ref.watch(adminPartnerDocumentsProvider(_query));
     final history = isApplication
         ? ref.watch(adminPartnerHistoryProvider(widget.id))
         : null;
-    final title = _text(detail, 'business_name', 'Partner');
+    final title = _text(
+      detail,
+      'business_name',
+      _text(detail, 'name', _text(detail, 'registration_number', 'Partner')),
+    );
     final status = _text(detail, 'status', _text(detail, 'verification'));
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -71,6 +78,10 @@ class _AdminPartnerDetailScreenState
           title: title,
           subtitle: '${_label(widget.type)} · ${_label(status)}',
         ),
+        if (isDriver) ...[
+          const SizedBox(height: 8),
+          Center(child: _driverPhoto(detail)),
+        ],
         const SizedBox(height: 12),
         AdminContentCard(
           child: Column(
@@ -78,17 +89,21 @@ class _AdminPartnerDetailScreenState
             children: [
               if (isApplication)
                 _line('Reference', _text(detail, 'reference'))
-              else
+              else if (widget.type == 'vendor')
                 _line(
                   'Vehicles · Drivers',
                   '${vehicles.length} · ${drivers.length}',
                 ),
-              _line('Mobile', _text(detail, 'phone_masked', 'Not provided')),
+              if (isDriver)
+                _line('Mobile', _text(detail, 'mobile_masked', 'Not provided'))
+              else
+                _line('Mobile', _text(detail, 'phone_masked', 'Not provided')),
               if (detail['whatsapp_masked'] != null)
                 _line('WhatsApp', _text(detail, 'whatsapp_masked')),
               if (detail['email'] != null)
                 _line('Email', _text(detail, 'email')),
-              _line('Service area', _text(detail, 'service_zone')),
+              if (widget.type == 'vendor' || isApplication)
+                _line('Service area', _text(detail, 'service_zone')),
               if (isApplication) ...[
                 _line('Partner type', _label(_text(detail, 'partner_type'))),
                 _line('Address', _text(detail, 'business_address')),
@@ -104,7 +119,7 @@ class _AdminPartnerDetailScreenState
                   _line('Notes', _text(detail, 'notes')),
                 if (_text(detail, 'review_note').isNotEmpty)
                   _line('Review note', _text(detail, 'review_note')),
-              ] else ...[
+              ] else if (widget.type == 'vendor') ...[
                 _line('Verification', _label(status)),
                 _line('Online', detail['is_online'] == true ? 'Yes' : 'No'),
                 for (final vehicle in vehicles)
@@ -117,10 +132,30 @@ class _AdminPartnerDetailScreenState
                     'Driver',
                     '${_text(driver, 'name')} · ${_text(driver, 'mobile_masked', 'Mobile hidden')} · ${_label(_text(driver, 'verification'))}',
                   ),
+              ] else if (isDriver) ...[
+                _line(
+                  'Driving licence number',
+                  _text(detail, 'licence_number'),
+                ),
+                _line('Online', detail['is_online'] == true ? 'Yes' : 'No'),
+                _line('Verification', _label(status)),
+                _line('Vendor', _vendorName(detail['vendors'])),
+              ] else if (isVehicle) ...[
+                _line('Capacity', _capacity(detail['capacity_litres'])),
+                _line('Verification', _label(status)),
+                _line('Vendor', _vendorName(detail['vendors'])),
               ],
             ],
           ),
         ),
+        if (isDriver || isVehicle) ...[
+          const SizedBox(height: 12),
+          adminActionButton(
+            label: 'Update required documents',
+            outlined: true,
+            onPressed: _busy ? null : _updatePartnerDocuments,
+          ),
+        ],
         const SizedBox(height: 14),
         const AdminSectionTitle('Documents'),
         AdminContentCard(
@@ -325,6 +360,31 @@ class _AdminPartnerDetailScreenState
     }
   }
 
+  Future<void> _updatePartnerDocuments() async {
+    final documents = await showDialog<Map<String, AdminPartnerUploadFile>>(
+      context: context,
+      builder: (context) =>
+          AdminPartnerDocumentsUpdateDialog(type: widget.type),
+    );
+    if (documents == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(adminManagementRepositoryProvider)
+          .updatePartnerDocuments(
+            type: widget.type,
+            id: widget.id,
+            documents: documents,
+          );
+      ref.invalidate(adminPartnerDocumentsProvider(_query));
+      _message('New documents uploaded and marked pending review.');
+    } catch (error) {
+      _message(_failureMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _setPartnerStatus(String status) async {
     final reason = status == 'rejected' || status == 'suspended'
         ? await _reasonDialog(
@@ -349,7 +409,11 @@ class _AdminPartnerDetailScreenState
         await ref
             .read(adminManagementRepositoryProvider)
             .updatePartnerStatus(
-              type: 'vendors',
+              type: switch (widget.type) {
+                'driver' => 'drivers',
+                'vehicle' => 'vehicles',
+                _ => 'vendors',
+              },
               id: widget.id,
               status: status,
               reason: reason,
@@ -357,9 +421,12 @@ class _AdminPartnerDetailScreenState
       }
       ref.invalidate(adminPartnerDetailProvider(_query));
       ref.invalidate(
-        adminPartnerRowsProvider(
-          widget.type == 'application' ? 'pending' : 'vendors',
-        ),
+        adminPartnerRowsProvider(switch (widget.type) {
+          'application' => 'pending',
+          'driver' => 'drivers',
+          'vehicle' => 'vehicles',
+          _ => 'vendors',
+        }),
       );
       _message('Partner status updated.');
     } catch (error) {
@@ -411,6 +478,33 @@ class _AdminPartnerDetailScreenState
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
+}
+
+String _vendorName(Object? value) {
+  if (value is Map) return value['business_name']?.toString() ?? 'Not assigned';
+  return 'Not assigned';
+}
+
+Widget _driverPhoto(AdminRecord driver) {
+  final uri = Uri.tryParse(_text(driver, 'profile_photo_url'));
+  if (uri == null || uri.scheme != 'https') {
+    return const CircleAvatar(
+      radius: 34,
+      child: Icon(Icons.person_outline, size: 32),
+    );
+  }
+  return ClipOval(
+    child: Image.network(
+      uri.toString(),
+      width: 68,
+      height: 68,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => const CircleAvatar(
+        radius: 34,
+        child: Icon(Icons.person_outline, size: 32),
+      ),
+    ),
+  );
 }
 
 List<AdminRecord> _recordList(Object? value) =>

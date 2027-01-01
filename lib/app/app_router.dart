@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../core/theme/app_shad_theme.dart';
 import '../core/widgets/placeholder_screen.dart';
 import '../features/admin/presentation/admin_dashboard_screen.dart';
 import '../features/admin/presentation/admin_live_map_screen.dart';
@@ -38,15 +40,17 @@ import '../features/auth/presentation/admin_mfa_screen.dart';
 import '../features/auth/presentation/email_password_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
 import '../features/auth/presentation/mpin_screen.dart';
+import '../features/auth/presentation/splash_screen.dart';
 import '../features/auth/presentation/signup_screen.dart';
 import '../features/auth/presentation/role_picker_screen.dart';
 import '../features/vendor/fleet/presentation/vendor_dashboard_screen.dart';
 import '../features/profile/presentation/account_profile_screen.dart';
+import '../features/public/presentation/landing_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshListenable = _AuthRouterRefresh(ref);
   final router = GoRouter(
-    initialLocation: '/auth/customer',
+    initialLocation: '/splash',
     refreshListenable: refreshListenable,
     redirect: (context, state) {
       final session = ref.read(authControllerProvider).asData?.value;
@@ -54,7 +58,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (session == null) {
         if (location == '/auth/mpin') return '/auth/customer';
-        return location.startsWith('/auth') ? null : '/auth/customer';
+        return location == '/splash' ||
+                location == '/' ||
+                location.startsWith('/auth')
+            ? null
+            : '/';
       }
 
       if ((location.startsWith('/auth') &&
@@ -104,14 +112,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (context, state) => const SizedBox.shrink()),
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const SplashScreen(),
+      ),
+      GoRoute(path: '/', builder: (context, state) => const LandingScreen()),
       GoRoute(
         path: '/auth/customer',
         builder: (context, state) => const AuthScreen(isPartner: false),
       ),
       GoRoute(
         path: '/auth/partner',
-        builder: (context, state) => const AuthScreen(isPartner: false),
+        redirect: (context, state) => '/auth/customer',
       ),
       GoRoute(
         path: '/auth/password',
@@ -168,7 +180,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return switch (resolvedRole) {
             UserRole.customer => const CustomerHomeScreen(),
             UserRole.vendor => const VendorDashboardScreen(),
-            UserRole.deliveryPartner => const DriverDashboardScreen(),
+            UserRole.deliveryPartner => ShadTheme(
+              data: AppShadTheme.partner,
+              child: const DriverDashboardScreen(),
+            ),
             UserRole.admin => const AdminWorkspaceScreen(
               title: 'Dashboard',
               description: 'Admin workspace',
@@ -191,8 +206,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               if (session?.adminRole == null) {
                 return const AdminWorkspaceScreen(
                   title: 'Admin account',
-                  description:
-                      'Your account is ready, but administrative permissions have not been assigned.',
+                  description: 'Your account is ready, but administrative permissions have not been assigned.',
                 );
               }
               return const AdminDashboardScreen();

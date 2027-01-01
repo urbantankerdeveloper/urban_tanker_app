@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../core/config/app_config.dart';
+import '../../../core/maps/app_map.dart';
 import '../../../core/storage/session_token_store.dart';
 import '../domain/admin_dashboard.dart';
 import 'admin_components.dart';
@@ -22,7 +22,7 @@ class AdminLiveMapScreen extends ConsumerStatefulWidget {
 }
 
 class _AdminLiveMapScreenState extends ConsumerState<AdminLiveMapScreen> {
-  static const _initialTarget = LatLng(12.9716, 77.5946);
+  static const _initialTarget = AppMapPoint(12.9716, 77.5946);
   _FleetFilter _filter = _FleetFilter.all;
   AdminFleetMarker? _selectedMarker;
   io.Socket? _socket;
@@ -118,7 +118,10 @@ class _AdminLiveMapScreenState extends ConsumerState<AdminLiveMapScreen> {
         .length;
     final cameraTarget = data.markers.isEmpty
         ? _initialTarget
-        : LatLng(data.markers.first.latitude, data.markers.first.longitude);
+        : AppMapPoint(
+            data.markers.first.latitude,
+            data.markers.first.longitude,
+          );
     final selected =
         _selectedMarker != null &&
             visibleMarkers.any((marker) => marker.id == _selectedMarker!.id)
@@ -147,32 +150,27 @@ class _AdminLiveMapScreenState extends ConsumerState<AdminLiveMapScreen> {
               borderRadius: BorderRadius.circular(20),
               child: Stack(
                 children: [
-                  GoogleMap(
-                    initialCameraPosition: CameraPosition(
-                      target: cameraTarget,
+                  AppMap(
+                    initialCamera: AppMapCamera(
+                      center: cameraTarget,
                       zoom: data.markers.isEmpty ? 11 : 12,
                     ),
-                    markers: {
+                    markers: [
                       for (final marker in visibleMarkers)
-                        Marker(
-                          markerId: MarkerId(marker.id),
-                          position: LatLng(marker.latitude, marker.longitude),
-                          icon: BitmapDescriptor.defaultMarkerWithHue(
-                            _markerHue(marker.status),
+                        AppMapMarker(
+                          id: marker.id,
+                          point: AppMapPoint(
+                            marker.latitude,
+                            marker.longitude,
                           ),
-                          infoWindow: InfoWindow(
-                            title: marker.title,
-                            snippet: marker.subtitle,
-                          ),
+                          color: _markerColor(marker.status),
+                          title: marker.title,
+                          subtitle: marker.subtitle,
                           onTap: () => setState(() {
                             _selectedMarker = marker;
                           }),
                         ),
-                    },
-                    myLocationButtonEnabled: false,
-                    zoomControlsEnabled: false,
-                    mapToolbarEnabled: false,
-                    onTap: (_) => setState(() => _selectedMarker = null),
+                    ],
                   ),
                   Positioned(
                     top: 12,
@@ -261,10 +259,10 @@ class _AdminLiveMapScreenState extends ConsumerState<AdminLiveMapScreen> {
     );
   }
 
-  double _markerHue(AdminFleetStatus status) => switch (status) {
-    AdminFleetStatus.available => BitmapDescriptor.hueGreen,
-    AdminFleetStatus.onTrip => BitmapDescriptor.hueAzure,
-    AdminFleetStatus.problem => BitmapDescriptor.hueRed,
-    AdminFleetStatus.offline => BitmapDescriptor.hueOrange,
+  Color _markerColor(AdminFleetStatus status) => switch (status) {
+    AdminFleetStatus.available => const Color(0xFF34A853),
+    AdminFleetStatus.onTrip => const Color(0xFF4285F4),
+    AdminFleetStatus.problem => const Color(0xFFEA4335),
+    AdminFleetStatus.offline => const Color(0xFFF9AB00),
   };
 }

@@ -301,7 +301,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
         })
         .toList(growable: false);
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(driverDashboardProvider),
+      onRefresh: () => ref.refresh(driverDashboardProvider.future),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         children: [

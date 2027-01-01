@@ -115,11 +115,7 @@ class _OtpVerificationScreenState extends ConsumerState<OtpVerificationScreen> {
         await context.push<void>('/auth/admin-mfa', extra: challenge);
         break;
       case Authenticated(:final session):
-        if (session.roles.length > 1) {
-          context.go('/auth/role-picker');
-        } else {
-          context.go('/auth/mpin?mode=setup&role=${session.role.routeSegment}');
-        }
+        context.go('/auth/mpin?mode=setup&role=${session.role.routeSegment}');
         break;
     }
   }

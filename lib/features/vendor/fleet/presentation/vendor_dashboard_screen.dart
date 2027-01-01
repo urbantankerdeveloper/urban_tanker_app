@@ -241,16 +241,22 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
       _ => _fleetTab(data),
     };
     return RefreshIndicator(
-      onRefresh: () async => ref.invalidate(vendorDashboardProvider),
-      child: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          if (_actionError != null) ...[
-            _InlineError(message: _actionError!),
-            const SizedBox(height: 12),
-          ],
-          if (_saving) const LinearProgressIndicator(),
-          content,
+      onRefresh: () => ref.refresh(vendorDashboardProvider.future),
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(18),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate([
+                if (_actionError != null) ...[
+                  _InlineError(message: _actionError!),
+                  const SizedBox(height: 12),
+                ],
+                if (_saving) const LinearProgressIndicator(),
+                content,
+              ]),
+            ),
+          ),
         ],
       ),
     );

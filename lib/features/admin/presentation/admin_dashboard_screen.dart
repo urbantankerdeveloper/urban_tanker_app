@@ -77,6 +77,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final role = ref.watch(authControllerProvider).asData?.value?.adminRole;
     final canSeeOperations =
         role == AdminRole.operations || role == AdminRole.superAdmin;
+    final canSeeReports = role == AdminRole.superAdmin;
     final date = DateFormat('EEE, d MMM').format(DateTime.now());
     return Column(
       children: [
@@ -167,36 +168,37 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  AdminContentCard(
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Reports',
-                                style: TextStyle(
-                                  color: adminInk,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700,
+                  if (canSeeReports)
+                    AdminContentCard(
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Reports',
+                                  style: TextStyle(
+                                    color: adminInk,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Revenue and partner performance',
-                                style: TextStyle(color: adminMuted),
-                              ),
-                            ],
+                                SizedBox(height: 4),
+                                Text(
+                                  'Revenue and partner performance',
+                                  style: TextStyle(color: adminMuted),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.go('/admin/reports'),
-                          child: const Text('Open'),
-                        ),
-                      ],
+                          TextButton(
+                            onPressed: () => context.go('/admin/reports'),
+                            child: const Text('Open'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

@@ -41,7 +41,6 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     UserRole? requestedRole,
   }) async {
     final mockAuthEnabled = ref.read(appConfigProvider).mockAuthEnabled;
-    state = const AsyncLoading();
     try {
       if (mockAuthEnabled) {
         await ref.read(sessionTokenStoreProvider).clear();
@@ -62,8 +61,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
       }
       state = AsyncData(result is Authenticated ? result.session : null);
       return result;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (_) {
       rethrow;
     }
   }
@@ -79,7 +77,6 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     String emailChallengeId = '',
     String emailOtp = '',
   }) async {
-    state = const AsyncLoading();
     try {
       final result = await ref
           .read(authRepositoryProvider)
@@ -96,8 +93,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
           );
       state = AsyncData(result.session);
       return result;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (_) {
       rethrow;
     }
   }
@@ -111,7 +107,6 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     required String challengeId,
     required String code,
   }) async {
-    state = const AsyncLoading();
     try {
       final result = await ref
           .read(authRepositoryProvider)
@@ -122,34 +117,21 @@ class AuthController extends AsyncNotifier<AuthSession?> {
           );
       state = AsyncData(result.session);
       return result;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (_) {
       rethrow;
     }
   }
 
   Future<AuthSession> addRole(UserRole role) async {
-    state = const AsyncLoading();
-    try {
-      final session = await ref.read(authRepositoryProvider).addRole(role);
-      state = AsyncData(session);
-      return session;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
-      rethrow;
-    }
+    final session = await ref.read(authRepositoryProvider).addRole(role);
+    state = AsyncData(session);
+    return session;
   }
 
   Future<AuthSession> selectRole(UserRole role) async {
-    state = const AsyncLoading();
-    try {
-      final session = await ref.read(authRepositoryProvider).selectRole(role);
-      state = AsyncData(session);
-      return session;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
-      rethrow;
-    }
+    final session = await ref.read(authRepositoryProvider).selectRole(role);
+    state = AsyncData(session);
+    return session;
   }
 
   Future<AuthChallenge> requestOtp({required String phoneNumber}) {
@@ -164,7 +146,6 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     required String code,
     String? name,
   }) async {
-    state = const AsyncLoading();
     try {
       final result = await ref
           .read(authRepositoryProvider)
@@ -176,8 +157,7 @@ class AuthController extends AsyncNotifier<AuthSession?> {
           );
       state = AsyncData(result is Authenticated ? result.session : null);
       return result;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
+    } catch (_) {
       rethrow;
     }
   }
@@ -186,17 +166,11 @@ class AuthController extends AsyncNotifier<AuthSession?> {
     required AdminMfaChallenge challenge,
     required String code,
   }) async {
-    state = const AsyncLoading();
-    try {
-      final session = await ref
-          .read(authRepositoryProvider)
-          .verifyAdminMfa(challenge: challenge, code: code);
-      state = AsyncData(session);
-      return session;
-    } catch (error, stackTrace) {
-      state = AsyncError(error, stackTrace);
-      rethrow;
-    }
+    final session = await ref
+        .read(authRepositoryProvider)
+        .verifyAdminMfa(challenge: challenge, code: code);
+    state = AsyncData(session);
+    return session;
   }
 
   Future<void> signOut() async {

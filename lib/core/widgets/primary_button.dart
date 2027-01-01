@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../theme/app_colors.dart';
 
@@ -20,16 +21,12 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: FilledButton(
+      child: ShadButton(
         onPressed: isBusy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: backgroundColor ?? AppColors.primary,
-          foregroundColor: AppColors.white,
-          minimumSize: const Size.fromHeight(48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
+        width: double.infinity,
+        height: 48,
+        backgroundColor: backgroundColor ?? AppColors.primary,
+        foregroundColor: AppColors.white,
         child: isBusy
             ? const SizedBox.square(
                 dimension: 20,

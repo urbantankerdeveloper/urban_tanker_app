@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_select.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../domain/customer_repository.dart';
 import '../domain/customer_service.dart';
@@ -656,17 +657,12 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
           label: Text(DateFormat('EEE, d MMM yyyy').format(_deliveryDate)),
         ),
         const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          initialValue: _preferredTime,
-          decoration: const InputDecoration(labelText: 'Preferred time'),
-          items: _times
-              .map(
-                (time) => DropdownMenuItem(
-                  value: time,
-                  child: Text(_displayTime(time)),
-                ),
-              )
-              .toList(growable: false),
+        AppSelect<String>(
+          value: _preferredTime,
+          label: 'Preferred time',
+          items: {
+            for (final time in _times) time: _displayTime(time),
+          },
           onChanged: (value) {
             if (value != null) setState(() => _preferredTime = value);
           },

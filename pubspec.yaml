@@ -48,10 +48,18 @@ dependencies:
   local_auth: ^2.3.0
   socket_io_client: ^3.1.2
   image_picker: ^1.2.4
+  file_picker: ^13.6.3
+  shadcn_ui: 0.60.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
+  skeletonizer: ^3.0.0
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -59,6 +67,7 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
@@ -72,6 +81,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/brand/urban-tanker-app-icon.png
     - assets/brand/urban-tanker-mark.png
     - assets/brand/urban-tanker-wordmark-white.webp
     - assets/brand/urban-tanker-wordmark.webp
@@ -105,6 +115,21 @@ flutter:
           weight: 500
         - asset: assets/fonts/IBMPlexMono-SemiBold.ttf
           weight: 600
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: assets/brand/urban-tanker-app-icon.png
+  adaptive_icon_background: "#F1F5F9"
+  adaptive_icon_foreground: assets/brand/urban-tanker-app-icon.png
+
+flutter_native_splash:
+  color: "#04464F"
+  image: assets/brand/urban-tanker-app-icon.png
+  android_12:
+    color: "#04464F"
+    image: assets/brand/urban-tanker-app-icon.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

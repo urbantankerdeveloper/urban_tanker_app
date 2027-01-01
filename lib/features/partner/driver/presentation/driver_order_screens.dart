@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/maps/app_map.dart';
 import '../../../../core/theme/partner_theme_tokens.dart';
+import '../../../../core/widgets/app_sheet.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../data/driver_location_tracker.dart';
 import '../domain/driver_dashboard.dart';
@@ -1002,9 +1003,11 @@ class _RejectReasonSheetState extends State<_RejectReasonSheet> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
-        child: Column(
+      child: AppSheet(
+        title: 'Why can’t you take this request?',
+        description:
+            'Choose a reason before rejecting so we can update the request.',
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1181,40 +1184,38 @@ class _DriverMapPanel extends StatelessWidget {
         ),
       );
     }
-    final pickup = LatLng(pickupLat, pickupLng);
-    final dropoff = LatLng(dropLat, dropLng);
+    final pickup = AppMapPoint(pickupLat, pickupLng);
+    final dropoff = AppMapPoint(dropLat, dropLng);
     return SizedBox(
       height: height,
-      child: GoogleMap(
-        initialCameraPosition: CameraPosition(
-          target: LatLng(
+      child: AppMap(
+        initialCamera: AppMapCamera(
+          center: AppMapPoint(
             (pickup.latitude + dropoff.latitude) / 2,
             (pickup.longitude + dropoff.longitude) / 2,
           ),
           zoom: 11,
         ),
-        markers: {
-          Marker(
-            markerId: const MarkerId('pickup'),
-            position: pickup,
-            infoWindow: const InfoWindow(title: 'Pickup'),
+        markers: [
+          AppMapMarker(
+            id: 'pickup',
+            point: pickup,
+            title: 'Pickup',
           ),
-          Marker(
-            markerId: const MarkerId('dropoff'),
-            position: dropoff,
-            infoWindow: const InfoWindow(title: 'Delivery'),
+          AppMapMarker(
+            id: 'dropoff',
+            point: dropoff,
+            title: 'Delivery',
           ),
-        },
-        polylines: {
-          Polyline(
-            polylineId: const PolylineId('route'),
+        ],
+        polylines: [
+          AppMapPolyline(
+            id: 'route',
             points: [pickup, dropoff],
             color: PartnerThemeTokens.light.primary,
             width: 4,
           ),
-        },
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: false,
+        ],
       ),
     );
   }

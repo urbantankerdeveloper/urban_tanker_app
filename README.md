@@ -41,6 +41,30 @@ environment variable at Gradle build time. For iOS, set the `GOOGLE_MAPS_API_KEY
 Xcode build setting so `Info.plist` can substitute it. Restrict each key to the
 appropriate Maps SDK and app bundle identifier/package.
 
+## Build an Android APK
+
+Set `API_BASE_URL` to `https://api.urbantanker.in/api` and add a Google Maps
+Android key to `GOOGLE_MAPS_API_KEY` in your local, Git-ignored `.env` file.
+For Android release builds, configure Flutter to use Android Studio's bundled
+JDK (the current Android lint tasks fail under the project's JDK 17 setup):
+
+```powershell
+flutter config --jdk-dir="$env:ProgramFiles\Android\Android Studio\jbr"
+```
+
+Then build from the project root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1 -Action build
+```
+
+The helper injects the Maps key for Android and generates the runtime
+configuration used by the app. The APK is written to
+`build\app\outputs\flutter-apk\app-release.apk`. Restrict the key to the Maps
+SDK for Android, package `in.urbantanker.urban_tanker_app`, and the signing
+certificate SHA-1. The current Gradle release build uses the debug signing
+configuration; configure a release keystore before distributing the APK.
+
 ## Mobile push notifications
 
 The app uses the existing backend OneSignal integration (which uses FCM on

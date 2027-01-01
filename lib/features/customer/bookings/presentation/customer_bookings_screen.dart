@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/app_async_view.dart';
 import '../../booking/domain/customer_order.dart';
 import '../../booking/presentation/customer_repository_provider.dart';
 
@@ -15,29 +16,27 @@ class CustomerBookingsScreen extends ConsumerWidget {
     final orders = ref.watch(customerOrdersProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('My bookings')),
-      body: orders.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _LoadError(
+      body: AppAsyncView<List<CustomerOrder>>(
+        value: orders,
+        onRetry: () => ref.invalidate(customerOrdersProvider),
+        errorBuilder: (error, _) => _LoadError(
           message: error is Exception
               ? error.toString()
               : 'Your bookings could not be loaded.',
           onRetry: () => ref.invalidate(customerOrdersProvider),
         ),
-        data: (items) {
-          if (items.isEmpty) {
-            return const _EmptyBookings();
-          }
-          return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(customerOrdersProvider),
-            child: ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _BookingCard(order: items[index]),
-            ),
-          );
-        },
+        isEmpty: (items) => items.isEmpty,
+        emptyBuilder: () => const _EmptyBookings(),
+        dataBuilder: (items) => RefreshIndicator(
+          onRefresh: () => ref.refresh(customerOrdersProvider.future),
+          child: ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: items.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) =>
+                _BookingCard(order: items[index]),
+          ),
+        ),
       ),
     );
   }
