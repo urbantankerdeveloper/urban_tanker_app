@@ -76,6 +76,7 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
       }
       try {
         await _storage.write(key: _mpinKey, value: mpin);
+        await _storage.write(key: _biometricKey, value: 'true');
       } on PlatformException {
         setState(
           () => _error = 'Secure MPIN storage is unavailable on this device.',
@@ -131,7 +132,7 @@ class _MpinScreenState extends ConsumerState<MpinScreen> {
     if (!mounted || widget.mode != MpinMode.unlock) return;
     try {
       final enabledValue = await _storage.read(key: _biometricKey);
-      final enabled = enabledValue != 'false';
+      final enabled = enabledValue == 'true';
       final canAuthenticate =
           await _localAuth.canCheckBiometrics &&
           await _localAuth.isDeviceSupported();

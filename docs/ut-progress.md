@@ -70,6 +70,17 @@ Record all measurements in `--profile` on a real low or mid-range Android phone.
   2027-01-01. Real-device performance and end-to-end provider/backend checks
   remain manual release gates.
 
+## High-priority improvements (2027-01-01)
+
+- Authenticated sessions now use a role-specific 10-minute app-background lock.
+  Returning from background opens the existing MPIN/biometric unlock screen
+  when that role has a saved MPIN.
+- The shared Socket.IO service now has bounded exponential reconnect attempts
+  and exposes connection state.
+- The app shell shows a reconnecting banner after a live update disconnect.
+- OneSignal notification taps now deduplicate payloads containing an event ID
+  and retain the existing role-aware routing behavior.
+
 ## To test by hand
 
 - Cold start and frame timings in `--profile` on a real low or mid-range Android phone.

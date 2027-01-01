@@ -31,6 +31,7 @@ class PushNotificationService {
   String? _activeUserId;
   final Set<String> _registeredSubscriptions = {};
   final Set<String> _registrationsInFlight = {};
+  final Set<String> _seenNotificationEvents = {};
   void Function(Map<String, dynamic> data)? onNotificationTap;
 
   Future<void> initialize() {
@@ -181,7 +182,17 @@ class PushNotificationService {
 
   void _onNotificationClick(OSNotificationClickEvent event) {
     final data = event.notification.additionalData;
-    if (data != null) onNotificationTap?.call(data);
+    if (data == null) return;
+    final eventId =
+        data['eventId'] ?? data['event_id'] ?? data['notificationId'];
+    if (eventId is String && eventId.isNotEmpty) {
+      if (_seenNotificationEvents.contains(eventId)) return;
+      _seenNotificationEvents.add(eventId);
+      if (_seenNotificationEvents.length > 100) {
+        _seenNotificationEvents.remove(_seenNotificationEvents.first);
+      }
+    }
+    onNotificationTap?.call(data);
   }
 
   void dispose() {

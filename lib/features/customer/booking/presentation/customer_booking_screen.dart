@@ -660,9 +660,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
         AppSelect<String>(
           value: _preferredTime,
           label: 'Preferred time',
-          items: {
-            for (final time in _times) time: _displayTime(time),
-          },
+          items: {for (final time in _times) time: _displayTime(time)},
           onChanged: (value) {
             if (value != null) setState(() => _preferredTime = value);
           },

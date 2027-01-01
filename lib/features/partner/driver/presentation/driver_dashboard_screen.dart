@@ -335,8 +335,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
             isOnline: dashboard.driver.isOnline,
             isBusy: _saving,
             onAvailabilityChanged: _setAvailability,
-            onNotifications: () =>
-                context.push<void>('/placeholder/notifications'),
+            onNotifications: () => context.push<void>('/driver/notifications'),
             onProfileTap: () => context.push<void>('/profile'),
             onSignOut: _signOut,
           ),
@@ -831,7 +830,7 @@ class _ShortcutGrid extends StatelessWidget {
         'Documents',
         '/placeholder/driver-documents',
       ),
-      (Icons.headset_mic_outlined, 'Support', '/placeholder/support'),
+      (Icons.headset_mic_outlined, 'Support', '/support'),
     ];
     const tokens = PartnerThemeTokens.light;
     return Row(

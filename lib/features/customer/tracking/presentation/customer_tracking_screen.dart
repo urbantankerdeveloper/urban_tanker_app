@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/maps/app_map.dart';
+import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/session_token_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../booking/domain/customer_repository.dart';
 import '../../booking/domain/customer_service.dart';
@@ -63,34 +64,44 @@ class _CustomerTrackingScreenState
       const Duration(seconds: 15),
       (_) => unawaited(_refreshTracking()),
     );
-    _connectLiveUpdates();
+    unawaited(_connectLiveUpdates());
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    if (_socket?.connected == true) {
+      _socket?.emit('booking:leave', widget.bookingId);
+    }
     _socket?.disconnect();
     _socket?.dispose();
     _reviewController.dispose();
     super.dispose();
   }
 
-  void _connectLiveUpdates() {
+  Future<void> _connectLiveUpdates() async {
     final socketUrl = ref.read(appConfigProvider).socketBaseUrl;
     if (socketUrl.isEmpty) return;
-    _socket = io.io(
+    final token = await ref.read(sessionTokenStoreProvider).readAccessToken();
+    if (!mounted || token == null || token.isEmpty) return;
+    final socket = io.io(
       socketUrl,
       io.OptionBuilder()
           .setTransports(['websocket'])
+          .setAuth({'token': token})
           .disableAutoConnect()
           .build(),
     );
-    _socket!
+    _socket = socket;
+    socket
       ..onConnect((_) {
-        _socket?.emit('subscribe_booking', {'bookingId': widget.bookingId});
+        socket.emit('booking:join', widget.bookingId);
       })
-      ..on('booking_updated', (_) => unawaited(_refreshTracking()))
-      ..on('tracking_updated', (_) => unawaited(_refreshTracking()))
+      ..on('booking.updated', (_) => unawaited(_refreshTracking()))
+      ..on('booking.location.updated', (_) => unawaited(_refreshTracking()))
+      ..onConnectError((_) {
+        debugPrint('Customer tracking realtime connection failed.');
+      })
       ..connect();
   }
 
@@ -217,7 +228,7 @@ class _CustomerTrackingScreenState
         actions: [
           IconButton(
             tooltip: 'Help',
-            onPressed: () => context.push<void>('/placeholder/support'),
+            onPressed: () => _showSupport(context),
             icon: const Icon(Icons.info_outline_rounded),
           ),
         ],
@@ -241,10 +252,7 @@ class _CustomerTrackingScreenState
                           tracking.trackingAvailable &&
                               tracking.latitude != null &&
                               tracking.longitude != null
-                          ? AppMapPoint(
-                              tracking.latitude!,
-                              tracking.longitude!,
-                            )
+                          ? AppMapPoint(tracking.latitude!, tracking.longitude!)
                           : tracking.customerLatitude != null &&
                                 tracking.customerLongitude != null
                           ? AppMapPoint(
@@ -360,8 +368,7 @@ class _CustomerTrackingScreenState
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () =>
-                      context.push<void>('/placeholder/reschedule'),
+                  onPressed: () => _showReschedule(context),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(48),
                     side: const BorderSide(color: AppColors.lineStrong),
@@ -372,7 +379,7 @@ class _CustomerTrackingScreenState
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => context.push<void>('/placeholder/support'),
+                  onPressed: () => _showSupport(context),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     minimumSize: const Size.fromHeight(48),
@@ -389,6 +396,120 @@ class _CustomerTrackingScreenState
         ),
       ),
     );
+  }
+
+  Future<void> _showReschedule(BuildContext context) async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now().add(const Duration(days: 1)),
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 90)),
+    );
+    if (selected == null || !context.mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 10, minute: 0),
+    );
+    if (time == null || !context.mounted) return;
+    final scheduledFor = DateTime(
+      selected.year,
+      selected.month,
+      selected.day,
+      time.hour,
+      time.minute,
+    );
+    try {
+      await ref
+          .read(customerRepositoryProvider)
+          .rescheduleBooking(
+            bookingId: widget.bookingId,
+            scheduledFor: scheduledFor,
+          );
+      if (!context.mounted) return;
+      setState(() => _error = 'Booking rescheduled successfully.');
+      await _refreshTracking();
+    } on CustomerRequestException catch (error) {
+      if (context.mounted) setState(() => _error = error.message);
+    }
+  }
+
+  Future<void> _showSupport(BuildContext context) async {
+    final subjectController = TextEditingController();
+    final messageController = TextEditingController();
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Contact support'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: subjectController,
+                decoration: const InputDecoration(labelText: 'Subject'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: messageController,
+                minLines: 3,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Describe the issue',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    if (submitted != true || !context.mounted) return;
+    if (subjectController.text.trim().isEmpty ||
+        messageController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add a subject and issue description.')),
+      );
+      return;
+    }
+    try {
+      await ref
+          .read(apiClientProvider)
+          .dio
+          .post<Object?>(
+            '/support/requests',
+            data: {
+              'subject': subjectController.text.trim(),
+              'message': messageController.text.trim(),
+              'orderId': widget.bookingId,
+              'source': 'mobile_app',
+            },
+          );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Support request submitted.')),
+      );
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Unable to submit your request. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      subjectController.dispose();
+      messageController.dispose();
+    }
   }
 }
 
@@ -638,7 +759,9 @@ class _DeliveryOtpCardState extends State<_DeliveryOtpCard> {
           if (widget.code == null)
             OutlinedButton(
               onPressed: widget.isLoading ? null : widget.onRequest,
-              child: Text(widget.isLoading ? 'Requesting…' : 'Get delivery OTP'),
+              child: Text(
+                widget.isLoading ? 'Requesting…' : 'Get delivery OTP',
+              ),
             )
           else ...[
             Container(
@@ -674,9 +797,8 @@ class _DeliveryOtpCardState extends State<_DeliveryOtpCard> {
                 ),
                 const Spacer(),
                 TextButton.icon(
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(text: widget.code!),
-                  ),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: widget.code!)),
                   icon: const Icon(Icons.copy_rounded, size: 17),
                   label: const Text('Copy'),
                 ),

@@ -33,8 +33,7 @@ class CustomerBookingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.all(16),
             itemCount: items.length,
             separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) =>
-                _BookingCard(order: items[index]),
+            itemBuilder: (context, index) => _BookingCard(order: items[index]),
           ),
         ),
       ),

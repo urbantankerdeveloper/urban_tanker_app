@@ -36,6 +36,7 @@ AdminRole? adminRoleFromBackend(Object? value) => switch (value) {
 bool canAccessAdminRoute(AdminRole? role, String location) {
   if (location == '/admin/forbidden' || location == '/admin/home') return true;
   if (role == null) return false;
+  if (location == '/admin/notifications') return true;
   if (location.startsWith('/admin/bookings') ||
       location.startsWith('/admin/partners') ||
       location.startsWith('/admin/live-map') ||

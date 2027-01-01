@@ -427,7 +427,7 @@ class _BiometricUnlockSettingState extends State<_BiometricUnlockSetting> {
           await _localAuth.isDeviceSupported();
       if (!mounted) return;
       setState(() {
-        _enabled = stored != 'false';
+        _enabled = stored == 'true';
         _available = canAuthenticate;
       });
     } on PlatformException {

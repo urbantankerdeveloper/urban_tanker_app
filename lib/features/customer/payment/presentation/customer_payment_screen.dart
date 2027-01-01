@@ -169,7 +169,7 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () => context.push<void>('/placeholder/support'),
+            onPressed: () => context.push<void>('/support'),
             icon: const Icon(Icons.support_agent_outlined),
             tooltip: 'Help',
           ),

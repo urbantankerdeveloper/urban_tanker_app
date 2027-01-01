@@ -117,16 +117,18 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             left: 0,
             right: 0,
             height: mapHeight,
-            child: ref.watch(mapStyleProvider).when(
-              loading: () => const _MapConfigurationMessage(),
-              error: (_, _) => const _MapConfigurationMessage(),
-              data: (mapStyle) => AppMap(
-                initialCamera: _defaultCamera,
-                controller: _mapController,
-                style: mapStyle,
-                myLocationEnabled: _hasLocationPermission,
-              ),
-            ),
+            child: ref
+                .watch(mapStyleProvider)
+                .when(
+                  loading: () => const _MapConfigurationMessage(),
+                  error: (_, _) => const _MapConfigurationMessage(),
+                  data: (mapStyle) => AppMap(
+                    initialCamera: _defaultCamera,
+                    controller: _mapController,
+                    style: mapStyle,
+                    myLocationEnabled: _hasLocationPermission,
+                  ),
+                ),
           ),
           SafeArea(
             child: Padding(

@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
 
+import '../../../../core/config/app_config.dart';
+import '../../../../core/storage/session_token_store.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/primary_button.dart';
 import '../../../../core/widgets/profile_avatar.dart';
@@ -23,6 +28,62 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
   int _tab = 0;
   String? _actionError;
   bool _saving = false;
+  io.Socket? _socket;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_connectVendorEvents());
+  }
+
+  @override
+  void dispose() {
+    _socket
+      ?..disconnect()
+      ..dispose();
+    super.dispose();
+  }
+
+  Future<void> _connectVendorEvents() async {
+    final socketUrl = ref.read(appConfigProvider).socketBaseUrl;
+    if (socketUrl.isEmpty) return;
+    final token = await ref.read(sessionTokenStoreProvider).readAccessToken();
+    if (!mounted || token == null || token.isEmpty) return;
+
+    final socket = io.io(
+      socketUrl,
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .setAuth({'token': token})
+          .disableAutoConnect()
+          .build(),
+    );
+    _socket = socket;
+    socket
+      ..onConnect((_) => ref.invalidate(vendorDashboardProvider))
+      ..on(
+        'vendor.order.created',
+        (_) => ref.invalidate(vendorDashboardProvider),
+      )
+      ..on('vendor.order.taken', (_) => ref.invalidate(vendorDashboardProvider))
+      ..on('booking.updated', (_) => ref.invalidate(vendorDashboardProvider))
+      ..on(
+        'driver.access_issue.created',
+        (_) => ref.invalidate(vendorDashboardProvider),
+      )
+      ..on(
+        'multi_service.offer.created',
+        (_) => ref.invalidate(vendorDashboardProvider),
+      )
+      ..on(
+        'multi_service.offer.taken',
+        (_) => ref.invalidate(vendorDashboardProvider),
+      )
+      ..onConnectError((_) {
+        debugPrint('Vendor realtime connection failed.');
+      })
+      ..connect();
+  }
 
   Future<void> _signOut() async {
     try {
@@ -177,6 +238,11 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
       appBar: AppBar(
         title: const Text('Vendor fleet'),
         actions: [
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.push<void>('/vendor/notifications'),
+            icon: const Icon(Icons.notifications_none_rounded),
+          ),
           IconButton(
             tooltip: 'Edit profile',
             onPressed: () => context.push<void>('/profile'),

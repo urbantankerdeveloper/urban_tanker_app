@@ -175,4 +175,16 @@ class _TestCustomerRepository implements CustomerRepository {
     required int rating,
     String? review,
   }) async {}
+
+  @override
+  Future<void> rescheduleBooking({
+    required String bookingId,
+    required DateTime scheduledFor,
+  }) async {}
+
+  @override
+  Future<void> createSupportRequest({
+    required String subject,
+    required String message,
+  }) async {}
 }

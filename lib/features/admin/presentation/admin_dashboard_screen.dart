@@ -81,7 +81,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final date = DateFormat('EEE, d MMM').format(DateTime.now());
     return Column(
       children: [
-        AdminPageHeader(title: 'Dashboard', subtitle: 'Today, $date'),
+        AdminPageHeader(
+          title: 'Dashboard',
+          subtitle: 'Today, $date',
+          action: IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.push<void>('/admin/notifications'),
+            icon: const Icon(Icons.notifications_none, color: Colors.white),
+          ),
+        ),
         Expanded(
           child: RefreshIndicator(
             color: adminPrimary,

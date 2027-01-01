@@ -245,6 +245,40 @@ class ApiCustomerRepository implements CustomerRepository {
     }
   }
 
+  @override
+  Future<void> rescheduleBooking({
+    required String bookingId,
+    required DateTime scheduledFor,
+  }) async {
+    try {
+      await _dio.patch<Object?>(
+        '/customer/orders/${Uri.encodeComponent(bookingId)}/reschedule',
+        data: {'scheduledFor': scheduledFor.toIso8601String()},
+      );
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> createSupportRequest({
+    required String subject,
+    required String message,
+  }) async {
+    try {
+      await _dio.post<Object?>(
+        '/support/requests',
+        data: {
+          'subject': subject,
+          'message': message,
+          'source': 'customer_app',
+        },
+      );
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
   CustomerRequestException _failure(DioException error) {
     final response = error.response?.data;
     if (response is Map && response['error'] is String) {

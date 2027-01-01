@@ -27,5 +27,10 @@ String notificationDestinationFor(
       _ => '/driver/assigned/$bookingId',
     };
   }
+  if (session.role == UserRole.vendor) return '/vendor/notifications';
+  if (session.role == UserRole.deliveryPartner) {
+    return '/driver/notifications';
+  }
+  if (session.role == UserRole.admin) return '/admin/notifications';
   return '/home/${session.role.routeSegment}';
 }

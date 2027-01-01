@@ -58,4 +58,14 @@ abstract interface class CustomerRepository {
     required int rating,
     String? review,
   });
+
+  Future<void> rescheduleBooking({
+    required String bookingId,
+    required DateTime scheduledFor,
+  });
+
+  Future<void> createSupportRequest({
+    required String subject,
+    required String message,
+  });
 }

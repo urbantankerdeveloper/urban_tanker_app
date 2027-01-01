@@ -28,6 +28,8 @@ import '../features/customer/payment/presentation/customer_payment_screen.dart';
 import '../features/customer/account/presentation/customer_account_screen.dart';
 import '../features/customer/bookings/presentation/customer_bookings_screen.dart';
 import '../features/customer/plans/presentation/customer_plans_screen.dart';
+import '../features/customer/support/presentation/support_screen.dart';
+import '../features/notifications/presentation/app_notifications_screen.dart';
 import '../features/partner/driver/presentation/driver_dashboard_screen.dart';
 import '../features/partner/driver/presentation/driver_order_screens.dart';
 import '../features/partner/onboarding/presentation/driver_registration_screen.dart';
@@ -76,6 +78,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (location.startsWith('/customer/') &&
           session.role != UserRole.customer) {
+        return session.role == UserRole.admin
+            ? '/admin/home'
+            : '/home/${session.role.routeSegment}';
+      }
+
+      if (location.startsWith('/vendor/') && session.role != UserRole.vendor) {
         return session.role == UserRole.admin
             ? '/admin/home'
             : '/home/${session.role.routeSegment}';
@@ -258,6 +266,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const AdminAlertsScreen(),
           ),
           GoRoute(
+            path: '/admin/notifications',
+            builder: (context, state) => const AppNotificationsScreen(),
+          ),
+          GoRoute(
             path: '/admin/users',
             builder: (context, state) => const AdminUsersScreen(),
           ),
@@ -297,6 +309,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/driver/trip/:id',
         builder: (context, state) =>
             DriverTripControlsScreen(orderId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/driver/notifications',
+        builder: (context, state) => const AppNotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/vendor/notifications',
+        builder: (context, state) => const AppNotificationsScreen(),
       ),
       GoRoute(
         path: '/customer/bookings',
@@ -345,6 +365,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             amountPaise: amount,
           );
         },
+      ),
+      GoRoute(
+        path: '/support',
+        builder: (context, state) => const SupportScreen(),
       ),
       GoRoute(
         path: '/placeholder/:name',

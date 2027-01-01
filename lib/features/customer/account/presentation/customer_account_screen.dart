@@ -78,7 +78,7 @@ class CustomerAccountScreen extends ConsumerWidget {
           _AccountRow(
             icon: Icons.help_outline_rounded,
             title: 'Help and support',
-            onTap: () => context.push<void>('/placeholder/support'),
+            onTap: () => context.push<void>('/support'),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(

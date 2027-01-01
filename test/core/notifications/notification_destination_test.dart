@@ -20,7 +20,7 @@ void main() {
       );
     });
 
-    test('opens the role home if the notification has no booking', () {
+    test('opens the notification inbox if a driver update has no booking', () {
       const session = AuthSession(
         role: UserRole.deliveryPartner,
         method: AuthMethod.mobileOtp,
@@ -29,8 +29,25 @@ void main() {
 
       expect(
         notificationDestinationFor(session, {'eventType': 'trip.updated'}),
-        '/home/delivery-partner',
+        '/driver/notifications',
       );
+    });
+
+    test('opens vendor and admin notification inboxes', () {
+      const vendor = AuthSession(
+        role: UserRole.vendor,
+        method: AuthMethod.password,
+        userId: 'vendor-1',
+      );
+      const admin = AuthSession(
+        role: UserRole.admin,
+        method: AuthMethod.password,
+        userId: 'admin-1',
+        adminRole: AdminRole.operations,
+      );
+
+      expect(notificationDestinationFor(vendor, {}), '/vendor/notifications');
+      expect(notificationDestinationFor(admin, {}), '/admin/notifications');
     });
 
     test('opens a new driver offer from its push notification', () {
