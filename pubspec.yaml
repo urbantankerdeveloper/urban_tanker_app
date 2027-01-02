@@ -50,8 +50,6 @@ dependencies:
   image_picker: ^1.2.4
   file_picker: ^13.6.3
   shadcn_ui: 0.60.0
-  flutter_map: ^8.4.0
-  latlong2: ^0.10.1
   skeletonizer: ^3.0.0
   flutter_localizations:
     sdk: flutter

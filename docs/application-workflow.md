@@ -10,7 +10,7 @@ flowchart LR
     A --> AUTH[Authentication and session]
     A --> API[REST API]
     A --> RT[Realtime Socket.IO]
-    A --> MAP[Google Maps or OpenStreetMap]
+    A --> MAP[Google Maps]
     A --> PAY[Razorpay]
     A --> PUSH[Push notifications]
     API --> DB[(Application backend and database)]
@@ -232,7 +232,6 @@ flowchart LR
     UI --> MAPS[AppMap]
     UI --> NOTIFY[Push notifications]
     MAPS --> GOOGLE[Google Maps]
-    MAPS --> OSM[OpenStreetMap]
 ```
 
 Shared responsibilities:
@@ -240,7 +239,7 @@ Shared responsibilities:
 - Riverpod providers own auth, repository, dashboard, and async state.
 - Feature repositories translate API responses and errors.
 - `RealtimeService` centralizes Socket.IO event streams.
-- `AppMap` abstracts Google Maps and OpenStreetMap.
+- `AppMap` uses Google Maps for every in-app map.
 - Push notifications identify the active user after login.
 - `SessionTokenStore` caches access/refresh tokens and persists them securely.
 

@@ -2,7 +2,7 @@
 
 Flutter application for Urban Tanker customers, vendors, and delivery
 partners. The project uses Riverpod, GoRouter, Dio, secure token storage,
-OpenStreetMap for general maps, Google Maps for customer-driver tracking, and Razorpay.
+Google Maps for all maps and tracking, and Razorpay.
 
 ## Run locally
 
@@ -42,11 +42,13 @@ iOS requires Always location permission for background updates. Notification
 taps open driver offers or assigned orders when their payload includes a
 booking ID; customer notifications continue to open tracking.
 
-Google Maps is used only on the customer-driver tracking screen. Android reads
-its native key from `GOOGLE_MAPS_API_KEY` at Gradle build time. For iOS, set
-that Xcode build setting so `Info.plist` can substitute it. Restrict each key
-to the appropriate Maps SDK and app bundle identifier/package. Other app maps
-use OpenStreetMap tiles.
+Google Maps is used for all app maps, including customer home, admin live maps,
+driver routes, and customer tracking. Android reads its native key from
+`GOOGLE_MAPS_API_KEY` at Gradle build time. For iOS, set that Xcode build
+setting so `Info.plist` can substitute it. Restrict each key to the
+appropriate Maps SDK and app bundle identifier/package. Maps require a valid
+Google Maps key; they do not switch to another provider when the key is
+missing or the service is unavailable.
 
 ## Build an Android APK
 

@@ -283,7 +283,7 @@ class _CustomerTrackingScreenState
                                 tracking.customerLatitude!,
                                 tracking.customerLongitude!,
                               );
-                      final markers = <AppMapMarker>[];
+                        final markers = <AppMapMarker>[];
                         if (hasDriverLocation) {
                           markers.add(
                             AppMapMarker(
@@ -312,8 +312,6 @@ class _CustomerTrackingScreenState
                           );
                         }
                         return AppMap(
-                          provider: AppMapProvider.google,
-                          showMapSwitch: true,
                           initialCamera: AppMapCamera(
                             center: target,
                             zoom: hasDriverLocation ? 14 : 11,
@@ -323,8 +321,8 @@ class _CustomerTrackingScreenState
                           markers: markers,
                         );
                       },
+                    ),
                   ),
-                ),
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: Column(

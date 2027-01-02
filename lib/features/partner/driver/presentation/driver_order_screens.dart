@@ -1193,8 +1193,6 @@ class _DriverMapPanel extends StatelessWidget {
     return SizedBox(
       height: height,
       child: AppMap(
-        provider: AppMapProvider.google,
-        showMapSwitch: true,
         initialCamera: AppMapCamera(
           center: AppMapPoint(
             (pickup.latitude + dropoff.latitude) / 2,

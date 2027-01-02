@@ -12,7 +12,6 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.socketBaseUrl,
     required this.googleMapsApiKey,
-    required this.osmTileUrl,
     required this.oneSignalAppId,
     required this.mockAuthEnabled,
   });
@@ -27,12 +26,6 @@ class AppConfig {
       ),
       socketBaseUrl = _configuredValue('SOCKET_BASE_URL'),
       googleMapsApiKey = _configuredValue('GOOGLE_MAPS_API_KEY'),
-      osmTileUrl = _configuredValue(
-        'OSM_TILE_URL',
-        fallback: _configuredAppEnvironment() == 'development'
-            ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-            : '',
-      ),
       oneSignalAppId = _configuredValue('ONESIGNAL_APP_ID'),
       mockAuthEnabled =
           !kReleaseMode &&
@@ -43,7 +36,6 @@ class AppConfig {
   final String apiBaseUrl;
   final String socketBaseUrl;
   final String googleMapsApiKey;
-  final String osmTileUrl;
   final String oneSignalAppId;
   final bool mockAuthEnabled;
 }

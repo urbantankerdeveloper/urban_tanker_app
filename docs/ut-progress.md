@@ -28,7 +28,7 @@ Record all measurements in `--profile` on a real low or mid-range Android phone.
 - Phase 3: implemented tracking OTP timer isolation, shared map-style provider, display-sized avatar decoding, and the shared `AppMap` migration for home, tracking, admin live map, and driver route panel. Vendor tabs use `CustomScrollView`; full file splitting remains.
 - Phase 4: `AppAsyncView` is implemented and `AdminAsyncBody` delegates to it. Customer bookings and driver dashboard refresh now await provider futures. Skeleton loading and refresh-failure messaging remain.
 - Phase 5: shared `RealtimeService` provider and app lifecycle wiring are implemented with 500 ms event debounce. Direct screen clients and per-screen fallback/polling changes remain.
-- Phase 6: partial. OpenStreetMap is used across app maps; customer-driver tracking uses Google Maps with an 8-second OSM fallback and manual switch. Tile URL config, real app-ID User-Agent, and visible attribution are implemented. End-to-end device testing and hosted/self-hosted tile selection remain.
+- Phase 6: app maps use Google Maps exclusively; missing keys are reported rather than triggering a provider fallback. Real-device key, permission, and tracking validation remain.
 - Phase 7: in progress. Shadcn app/theme setup plus shared `PrimaryButton`, `AppTextField`, `MobileNumberField`, `AppCard`, `AppBadge`, `AppDialog`, `AppSheet`, and `AppSelect` are implemented. OTP, driver rejection, customer preferred-time, admin report/user, and signup role selects are migrated. Admin and partner shadcn subthemes are applied. Remaining partner/vendor selects and partner creation dialogs are to be migrated or recorded as unmatched.
 
 ## Validation
@@ -86,8 +86,8 @@ Record all measurements in `--profile` on a real low or mid-range Android phone.
 - Cold start and frame timings in `--profile` on a real low or mid-range Android phone.
 - Customer tracking, home, driver orders, and vendor tabs for jank and rebuild behavior.
 - API calls/minute for each dashboard.
-- OpenStreetMap across customer home, admin live map, and driver route panel; Google Maps on customer tracking with an empty key falls back to OSM.
-- Manual OSM fallback after 8 seconds and manual switching back to Google on the tracking screen.
+- Google Maps on customer home, admin live map, driver route panel, and customer tracking with a valid platform key.
+- Missing/invalid key and Maps service failures remain visible; no alternate map provider is used.
 - Account switching for cached data isolation.
 - Offline session restore, retry, and 401/403 login behavior.
 - Before/after screenshots for all migrated screens once the remaining shadcn work is complete.
