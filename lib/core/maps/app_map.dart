@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart' as osm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart' as google;
 import 'package:latlong2/latlong.dart' as latlong;
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +106,7 @@ class AppMap extends ConsumerStatefulWidget {
     this.style,
     this.myLocationEnabled = false,
     this.showMapSwitch = false,
+    this.centerOnCurrentPosition = false,
   });
 
   final AppMapCamera initialCamera;
@@ -114,6 +117,7 @@ class AppMap extends ConsumerStatefulWidget {
   final String? style;
   final bool myLocationEnabled;
   final bool showMapSwitch;
+  final bool centerOnCurrentPosition;
 
   @override
   ConsumerState<AppMap> createState() => _AppMapState();
@@ -122,6 +126,9 @@ class AppMap extends ConsumerStatefulWidget {
 class _AppMapState extends ConsumerState<AppMap> {
   bool _useOsm = false;
   bool _googleCreated = false;
+  bool _osmReady = false;
+  bool _hasUserMovedMap = false;
+  AppMapPoint? _currentPosition;
   Timer? _fallbackTimer;
   final osm.MapController _osmController = osm.MapController();
 
@@ -137,6 +144,68 @@ class _AppMapState extends ConsumerState<AppMap> {
         if (!mounted || _googleCreated) return;
         setState(() => _useOsm = true);
       });
+    }
+    if (widget.centerOnCurrentPosition && !_hasMapContext) {
+      unawaited(_loadCurrentPosition());
+    }
+  }
+
+  bool get _hasMapContext =>
+      widget.markers.isNotEmpty || widget.polylines.isNotEmpty;
+
+  Future<void> _loadCurrentPosition() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.unableToDetermine) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever ||
+          permission == LocationPermission.unableToDetermine) {
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      if (!mounted ||
+          !widget.centerOnCurrentPosition ||
+          _hasMapContext ||
+          _hasUserMovedMap) {
+        return;
+      }
+      final point = AppMapPoint(position.latitude, position.longitude);
+      setState(() => _currentPosition = point);
+      if (_osmReady && _useOsm) {
+        _osmController.move(
+          latlong.LatLng(point.latitude, point.longitude),
+          15,
+        );
+      }
+    } on PermissionDeniedException {
+      return;
+    } on LocationServiceDisabledException {
+      return;
+    } on TimeoutException {
+      return;
+    } on PlatformException catch (error) {
+      debugPrint('Unable to center map on current position: $error');
+    }
+  }
+
+  void _onOsmReady() {
+    _osmReady = true;
+    widget.controller?._attachOsm(_osmController);
+    final currentPosition = _currentPosition;
+    if (currentPosition != null && widget.centerOnCurrentPosition) {
+      _osmController.move(
+        latlong.LatLng(currentPosition.latitude, currentPosition.longitude),
+        15,
+      );
     }
   }
 
@@ -175,11 +244,16 @@ class _AppMapState extends ConsumerState<AppMap> {
             mapController: _osmController,
             options: osm.MapOptions(
               initialCenter: latlong.LatLng(
-                widget.initialCamera.center.latitude,
-                widget.initialCamera.center.longitude,
+                (_currentPosition ?? widget.initialCamera.center).latitude,
+                (_currentPosition ?? widget.initialCamera.center).longitude,
               ),
-              initialZoom: widget.initialCamera.zoom,
-              onMapReady: () => widget.controller?._attachOsm(_osmController),
+              initialZoom: _currentPosition == null
+                  ? widget.initialCamera.zoom
+                  : 15,
+              onPositionChanged: (_, hasGesture) {
+                if (hasGesture) _hasUserMovedMap = true;
+              },
+              onMapReady: _onOsmReady,
             ),
             children: [
               if (tileUrl.isNotEmpty)

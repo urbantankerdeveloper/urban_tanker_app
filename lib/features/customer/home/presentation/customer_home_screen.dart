@@ -115,6 +115,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               initialCamera: _defaultCamera,
               controller: _mapController,
               myLocationEnabled: _hasLocationPermission,
+              centerOnCurrentPosition: true,
             ),
           ),
           SafeArea(

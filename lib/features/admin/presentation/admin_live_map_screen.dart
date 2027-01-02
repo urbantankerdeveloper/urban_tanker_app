@@ -155,6 +155,7 @@ class _AdminLiveMapScreenState extends ConsumerState<AdminLiveMapScreen> {
                       center: cameraTarget,
                       zoom: data.markers.isEmpty ? 11 : 12,
                     ),
+                    centerOnCurrentPosition: data.markers.isEmpty,
                     markers: [
                       for (final marker in visibleMarkers)
                         AppMapMarker(
