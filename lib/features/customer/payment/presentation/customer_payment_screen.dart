@@ -13,13 +13,13 @@ import '../../booking/presentation/customer_repository_provider.dart';
 
 class CustomerPaymentScreen extends ConsumerStatefulWidget {
   const CustomerPaymentScreen({
-    required this.bookingId,
+    required this.checkoutId,
     required this.reference,
     required this.amountPaise,
     super.key,
   });
 
-  final String bookingId;
+  final String checkoutId;
   final String? reference;
   final int? amountPaise;
 
@@ -65,7 +65,7 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
     try {
       final order = await ref
           .read(customerRepositoryProvider)
-          .createPaymentOrder(widget.bookingId);
+          .createPaymentOrder(widget.checkoutId);
       _pendingOrderId = order.id;
       _razorpay.open({
         'key': order.keyId,
@@ -102,7 +102,7 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
       _error = null;
     });
     try {
-      await ref
+      final receipt = await ref
           .read(customerRepositoryProvider)
           .verifyPayment(
             orderId: orderId,
@@ -114,9 +114,8 @@ class _CustomerPaymentScreenState extends ConsumerState<CustomerPaymentScreen> {
         Uri(
           path: '/customer/tracking',
           queryParameters: {
-            'id': widget.bookingId,
-            if (widget.reference != null && widget.reference!.isNotEmpty)
-              'reference': widget.reference!,
+            'id': receipt.id,
+            if (receipt.reference.isNotEmpty) 'reference': receipt.reference,
           },
         ).toString(),
       );

@@ -354,15 +354,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/customer/payment',
         builder: (context, state) {
-          final bookingId = state.uri.queryParameters['id'];
-          if (bookingId == null || bookingId.isEmpty) {
+          final checkoutId = state.uri.queryParameters['checkoutId'];
+          if (checkoutId == null || checkoutId.isEmpty) {
             return const PlaceholderScreen(screenName: 'Payment');
           }
           final amount = int.tryParse(
             state.uri.queryParameters['amount'] ?? '',
           );
           return CustomerPaymentScreen(
-            bookingId: bookingId,
+            checkoutId: checkoutId,
             reference: state.uri.queryParameters['reference'],
             amountPaise: amount,
           );

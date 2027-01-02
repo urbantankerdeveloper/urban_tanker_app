@@ -46,6 +46,7 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
   String _paymentMethod = 'gateway';
   BookingPhoneVerification? _phoneVerification;
   BookingQuote? _quote;
+  String? _checkoutId;
   String? _phoneChallengeId;
   String? _error;
   int _step = 0;
@@ -468,26 +469,39 @@ class _CustomerBookingScreenState extends ConsumerState<CustomerBookingScreen> {
       _error = null;
     });
     try {
-      final receipt = await ref
-          .read(customerRepositoryProvider)
-          .placeBooking(
-            draft: draft,
-            paymentMethod: _paymentMethod,
-            idempotencyKey: _idempotencyKey,
-          );
-      if (!mounted) return;
       if (_paymentMethod == 'gateway') {
-        context.go(
+        final checkout = await ref
+            .read(customerRepositoryProvider)
+            .createBookingCheckout(
+              draft: draft,
+              idempotencyKey: _idempotencyKey,
+            );
+        _checkoutId = checkout.checkoutId;
+        if (!mounted) return;
+        context.push<void>(
           Uri(
             path: '/customer/payment',
             queryParameters: {
-              'id': receipt.id,
-              'reference': receipt.reference,
-              'amount': _quote!.totalPaise.toString(),
+              'checkoutId': checkout.checkoutId,
+              'amount': checkout.amountPaise.toString(),
             },
           ).toString(),
         );
       } else {
+        if (_checkoutId != null && _paymentMethod == 'wallet') {
+          throw const CustomerRequestException(
+            'Complete the online checkout or choose cash on delivery before switching payment methods.',
+          );
+        }
+        final repository = ref.read(customerRepositoryProvider);
+        final receipt = _checkoutId != null && _paymentMethod == 'cod'
+            ? await repository.settleCheckoutCashOnDelivery(_checkoutId!)
+            : await repository.placeBooking(
+                draft: draft,
+                paymentMethod: _paymentMethod,
+                idempotencyKey: _idempotencyKey,
+              );
+        if (!mounted) return;
         _openTracking(receipt.id, receipt.reference);
       }
     } on CustomerRequestException catch (error) {

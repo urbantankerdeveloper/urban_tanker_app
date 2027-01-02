@@ -41,14 +41,16 @@ class CustomerBookingsScreen extends ConsumerWidget {
   }
 }
 
-class _BookingCard extends StatelessWidget {
+class _BookingCard extends ConsumerWidget {
   const _BookingCard({required this.order});
 
   final CustomerOrder order;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final date = order.scheduledFor;
+    final canCancel = const {'pending_vendor', 'vendor_assigned'}
+        .contains(order.status);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -106,20 +108,20 @@ class _BookingCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    NumberFormat.currency(
-                      locale: 'en_IN',
-                      symbol: '₹',
-                      decimalDigits: 0,
-                    ).format(order.amountPaise / 100),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                    ),
+                Text(
+                  NumberFormat.currency(
+                    locale: 'en_IN',
+                    symbol: '₹',
+                    decimalDigits: 0,
+                  ).format(order.amountPaise / 100),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 TextButton.icon(
@@ -129,12 +131,57 @@ class _BookingCard extends StatelessWidget {
                   icon: const Icon(Icons.my_location_outlined),
                   label: const Text('Track Booking'),
                 ),
+                if (canCancel)
+                  TextButton.icon(
+                    onPressed: () => _cancelBooking(context, ref),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancel booking'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.coralStrong,
+                    ),
+                  ),
               ],
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _cancelBooking(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel booking?'),
+        content: Text('Cancel booking ${order.reference}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep booking'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cancel booking'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref.read(customerRepositoryProvider).cancelBooking(order.id);
+      ref.invalidate(customerOrdersProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Booking cancelled.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
   }
 }
 

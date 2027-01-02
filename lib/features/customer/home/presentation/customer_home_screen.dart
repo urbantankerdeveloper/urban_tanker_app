@@ -30,6 +30,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   bool _isLocating = false;
   bool _hasLocationPermission = false;
   String _locationLabel = 'Current location';
+  AppMapMarker? _searchMarker;
 
   @override
   void initState() {
@@ -80,6 +81,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
         setState(() {
           _hasLocationPermission = true;
           _locationLabel = label;
+          _searchMarker = null;
         });
       }
     } on PlatformException {
@@ -94,6 +96,26 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _searchLocation() async {
+    final result = await showModalBottomSheet<_LocationSearchResult>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _LocationSearchSheet(),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _locationLabel = result.label;
+      _hasLocationPermission = false;
+      _searchMarker = AppMapMarker(
+        id: 'selected-location',
+        point: result.point,
+        title: result.label,
+      );
+    });
+    await _mapController.moveTo(result.point, zoom: 15);
   }
 
   @override
@@ -114,6 +136,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             child: AppMap(
               initialCamera: _defaultCamera,
               controller: _mapController,
+              markers: [?_searchMarker],
               myLocationEnabled: _hasLocationPermission,
               centerOnCurrentPosition: true,
             ),
@@ -132,51 +155,60 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _searchLocation,
                           borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x18000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
+                          child: Container(
+                            height: 48,
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x18000000),
+                                  blurRadius: 12,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.location_on,
-                              size: 16,
-                              color: AppColors.aqua,
+                            alignment: Alignment.center,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.location_on,
+                                  size: 16,
+                                  color: AppColors.aqua,
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _locationLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 18,
+                                  color: AppColors.muted,
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                _locationLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 18,
-                              color: AppColors.muted,
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -449,6 +481,176 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     if (hour < 12) return 'morning';
     if (hour < 17) return 'afternoon';
     return 'evening';
+  }
+}
+
+class _LocationSearchResult {
+  const _LocationSearchResult({required this.label, required this.point});
+
+  final String label;
+  final AppMapPoint point;
+}
+
+class _LocationSearchSheet extends StatefulWidget {
+  const _LocationSearchSheet();
+
+  @override
+  State<_LocationSearchSheet> createState() => _LocationSearchSheetState();
+}
+
+class _LocationSearchSheetState extends State<_LocationSearchSheet> {
+  final _queryController = TextEditingController();
+  List<_LocationSearchResult> _results = const [];
+  String? _error;
+  bool _searching = false;
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final query = _queryController.text.trim();
+    if (query.isEmpty || _searching) return;
+    setState(() {
+      _searching = true;
+      _error = null;
+      _results = const [];
+    });
+    try {
+      final matches = await Geocoding().locationFromAddress(query);
+      final seen = <String>{};
+      final results = matches
+          .where(
+            (match) =>
+                match.latitude.isFinite &&
+                match.longitude.isFinite &&
+                match.latitude >= -90 &&
+                match.latitude <= 90 &&
+                match.longitude >= -180 &&
+                match.longitude <= 180,
+          )
+          .where(
+            (match) => seen.add(
+              '${match.latitude.toStringAsFixed(5)},${match.longitude.toStringAsFixed(5)}',
+            ),
+          )
+          .take(5)
+          .map(
+            (match) => _LocationSearchResult(
+              label: query,
+              point: AppMapPoint(match.latitude, match.longitude),
+            ),
+          )
+          .toList(growable: false);
+      if (!mounted) return;
+      setState(() {
+        _results = results;
+        if (results.isEmpty) {
+          _error = 'No matching location found. Try adding the city or region.';
+        }
+      });
+    } on PlatformException {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Location search is unavailable right now. Please try again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          MediaQuery.viewInsetsOf(context).bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Search location',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Enter an address, area, or city to move the map.',
+              style: TextStyle(color: AppColors.muted),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _queryController,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _search(),
+              decoration: InputDecoration(
+                hintText: 'e.g. Adyar, Chennai',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(
+                  tooltip: 'Search',
+                  onPressed: _searching ? null : _search,
+                  icon: _searching
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.arrow_forward_rounded),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: const TextStyle(color: AppColors.coralStrong),
+              ),
+            ],
+            if (_results.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 240),
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _results.length,
+                  itemBuilder: (context, index) {
+                    final result = _results[index];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.aqua,
+                      ),
+                      title: Text(
+                        result.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        '${result.point.latitude.toStringAsFixed(4)}, '
+                        '${result.point.longitude.toStringAsFixed(4)}',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).pop(result),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 

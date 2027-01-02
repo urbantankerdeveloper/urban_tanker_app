@@ -182,11 +182,42 @@ class ApiCustomerRepository implements CustomerRepository {
   }
 
   @override
-  Future<RazorpayOrder> createPaymentOrder(String bookingId) async {
+  Future<BookingCheckout> createBookingCheckout({
+    required BookingDraft draft,
+    required String idempotencyKey,
+  }) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '/customer/checkouts',
+        data: draft.toBookingJson(
+          paymentMethod: 'gateway',
+          idempotencyKey: idempotencyKey,
+        ),
+      );
+      return BookingCheckout.fromJson(_map(response.data));
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<BookingReceipt> settleCheckoutCashOnDelivery(String checkoutId) async {
+    try {
+      final response = await _dio.post<Object?>(
+        '/customer/checkouts/${Uri.encodeComponent(checkoutId)}/cash-on-delivery',
+      );
+      return BookingReceipt.fromJson(_map(response.data));
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<RazorpayOrder> createPaymentOrder(String checkoutId) async {
     try {
       final response = await _dio.post<Object?>(
         '/payment/razorpay/order',
-        data: {'bookingId': bookingId},
+        data: {'checkoutId': checkoutId},
       );
       return RazorpayOrder.fromJson(_map(response.data));
     } on DioException catch (error) {
@@ -195,18 +226,40 @@ class ApiCustomerRepository implements CustomerRepository {
   }
 
   @override
-  Future<void> verifyPayment({
+  Future<BookingReceipt> verifyPayment({
     required String orderId,
     required String paymentId,
     required String signature,
   }) async {
     try {
-      await _dio.post<Object?>(
+      final response = await _dio.post<Object?>(
         '/payment/razorpay/verify',
         data: {
           'orderId': orderId,
           'paymentId': paymentId,
           'signature': signature,
+        },
+      );
+      final data = _map(response.data);
+      final id = data['orderId'];
+      final reference = data['reference'];
+      if (id is! String || reference is! String) {
+        throw const FormatException('Payment confirmation response is invalid.');
+      }
+      return BookingReceipt(id: id, reference: reference);
+    } on DioException catch (error) {
+      throw _failure(error);
+    }
+  }
+
+  @override
+  Future<void> cancelBooking(String bookingId) async {
+    try {
+      await _dio.patch<Object?>(
+        '/customer/orders/${Uri.encodeComponent(bookingId)}/status',
+        data: {
+          'status': 'cancelled',
+          'reason': 'Cancelled by customer',
         },
       );
     } on DioException catch (error) {

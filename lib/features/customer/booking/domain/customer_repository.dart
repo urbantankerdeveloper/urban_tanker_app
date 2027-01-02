@@ -44,13 +44,22 @@ abstract interface class CustomerRepository {
     required String idempotencyKey,
   });
 
-  Future<RazorpayOrder> createPaymentOrder(String bookingId);
+  Future<BookingCheckout> createBookingCheckout({
+    required BookingDraft draft,
+    required String idempotencyKey,
+  });
 
-  Future<void> verifyPayment({
+  Future<BookingReceipt> settleCheckoutCashOnDelivery(String checkoutId);
+
+  Future<RazorpayOrder> createPaymentOrder(String checkoutId);
+
+  Future<BookingReceipt> verifyPayment({
     required String orderId,
     required String paymentId,
     required String signature,
   });
+
+  Future<void> cancelBooking(String bookingId);
 
   Future<CustomerTracking> getTracking(String bookingId);
 

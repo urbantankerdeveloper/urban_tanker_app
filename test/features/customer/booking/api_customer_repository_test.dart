@@ -90,6 +90,98 @@ void main() {
     expect(addresses.single.isDefault, isTrue);
     expect(adapter.requests.single.uri.path, '/api/customer/addresses');
   });
+
+  test(
+    'creates a payment checkout before requesting its Razorpay order',
+    () async {
+      final adapter = _RecordingAdapter([
+        '{"checkoutId":"checkout-1","quote":{"totalPaise":250000}}',
+        '{"id":"order-1","amount":250000,"currency":"INR","keyId":"key-1"}',
+      ]);
+      final repository = ApiCustomerRepository(
+        Dio(BaseOptions(baseUrl: 'https://api.example.test/api'))
+          ..httpClientAdapter = adapter,
+      );
+      final draft = BookingDraft(
+        service: const CustomerService(
+          code: 'water_tanker',
+          name: 'Water tanker',
+          description: '',
+        ),
+        location: '12 Lake Road, Bengaluru',
+        deliveryDate: DateTime(2026, 12, 10),
+        preferredTime: '07:00',
+      );
+
+      final checkout = await repository.createBookingCheckout(
+        draft: draft,
+        idempotencyKey: 'f28f6a24-e291-4e50-a216-f4e3bd605d49',
+      );
+      final order = await repository.createPaymentOrder(checkout.checkoutId);
+
+      expect(checkout.checkoutId, 'checkout-1');
+      expect(checkout.amountPaise, 250000);
+      expect(order.id, 'order-1');
+      expect(adapter.requests.map((request) => request.uri.path), [
+        '/api/customer/checkouts',
+        '/api/payment/razorpay/order',
+      ]);
+    },
+  );
+
+  test(
+    'settles an existing checkout when switching to cash on delivery',
+    () async {
+      final adapter = _RecordingAdapter([
+        '{"id":"booking-1","reference":"UT-1001"}',
+      ]);
+      final repository = ApiCustomerRepository(
+        Dio(BaseOptions(baseUrl: 'https://api.example.test/api'))
+          ..httpClientAdapter = adapter,
+      );
+
+      final booking = await repository.settleCheckoutCashOnDelivery(
+        'checkout-1',
+      );
+
+      expect(booking.id, 'booking-1');
+      expect(booking.reference, 'UT-1001');
+      expect(
+        adapter.requests.single.uri.path,
+        '/api/customer/checkouts/checkout-1/cash-on-delivery',
+      );
+      expect(adapter.requests.single.method, 'POST');
+    },
+  );
+
+  test(
+    'verifies payment to the created booking and can cancel eligible bookings',
+    () async {
+      final adapter = _RecordingAdapter([
+        '{"verified":true,"orderId":"booking-1","reference":"UT-1001"}',
+        '{}',
+      ]);
+      final repository = ApiCustomerRepository(
+        Dio(BaseOptions(baseUrl: 'https://api.example.test/api'))
+          ..httpClientAdapter = adapter,
+      );
+
+      final booking = await repository.verifyPayment(
+        orderId: 'order-1',
+        paymentId: 'payment-1',
+        signature: 'signature',
+      );
+      await repository.cancelBooking(booking.id);
+
+      expect(booking.id, 'booking-1');
+      expect(booking.reference, 'UT-1001');
+      expect(adapter.requests.map((request) => request.uri.path), [
+        '/api/payment/razorpay/verify',
+        '/api/customer/orders/booking-1/status',
+      ]);
+      expect(adapter.requests.last.method, 'PATCH');
+    },
+  );
 }
 
 class _RecordingAdapter implements HttpClientAdapter {

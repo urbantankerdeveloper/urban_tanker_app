@@ -155,6 +155,26 @@ class BookingReceipt {
   }
 }
 
+class BookingCheckout {
+  const BookingCheckout({required this.checkoutId, required this.amountPaise});
+
+  final String checkoutId;
+  final int amountPaise;
+
+  factory BookingCheckout.fromJson(Map<String, Object?> json) {
+    final checkoutId = json['checkoutId'];
+    final quote = json['quote'];
+    if (checkoutId is! String || quote is! Map<Object?, Object?>) {
+      throw const FormatException('Booking checkout response is invalid.');
+    }
+    final amount = quote['totalPaise'];
+    if (amount is! num || !amount.isFinite || amount <= 0) {
+      throw const FormatException('Booking checkout amount is invalid.');
+    }
+    return BookingCheckout(checkoutId: checkoutId, amountPaise: amount.toInt());
+  }
+}
+
 class RazorpayOrder {
   const RazorpayOrder({
     required this.id,
