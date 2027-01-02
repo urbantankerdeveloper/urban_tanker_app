@@ -209,7 +209,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen> {
             _navItem(
               Icons.assignment_outlined,
               'Orders',
-              onTap: () => context.push<void>('/placeholder/driver-orders'),
+              onTap: () => context.push<void>('/driver/orders'),
             ),
             _navItem(
               Icons.currency_rupee_rounded,
@@ -819,7 +819,7 @@ class _ShortcutGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const shortcuts = [
-      (Icons.assignment_outlined, 'Orders', '/placeholder/driver-orders'),
+      (Icons.assignment_outlined, 'Orders', '/driver/orders'),
       (
         Icons.account_balance_wallet_outlined,
         'Payouts',

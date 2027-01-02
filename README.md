@@ -68,7 +68,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tool\run_flutter.ps1 -Acti
 ```
 
 The helper injects the Maps key for Android and generates the runtime
-configuration used by the app. The APK is written to
+configuration used by the app. Android Gradle builds also fall back to the key
+in the local `.env` or generated runtime config when the environment variable
+isn't set. The APK is written to
 `build\app\outputs\flutter-apk\app-release.apk`. Restrict the key to the Maps
 SDK for Android, package `in.urbantanker.urban_tanker_app`, and the signing
 certificate SHA-1. The release build is signed using `android/key.properties`

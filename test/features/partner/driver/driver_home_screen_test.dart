@@ -90,6 +90,61 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('driver orders separate requests, active trips, and history', (
+    tester,
+  ) async {
+    final base = _dashboard();
+    final dashboard = DriverDashboard(
+      driver: base.driver,
+      orders: [
+        _order(
+          id: 'request-1',
+          reference: 'UT-REQUEST',
+          status: 'vendor_assigned',
+          isAvailable: true,
+        ),
+        _order(id: 'active-1', reference: 'UT-ACTIVE', status: 'en_route'),
+        _order(id: 'history-1', reference: 'UT-HISTORY', status: 'delivered'),
+      ],
+    );
+    final router = _testRouter(initialLocation: '/driver/orders');
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          driverDashboardProvider.overrideWith((ref) async => dashboard),
+          driverRepositoryProvider.overrideWithValue(_TestDriverRepository()),
+        ],
+        child: ShadTheme(
+          data: AppShadTheme.partner,
+          child: MaterialApp.router(
+            builder: (context, child) => ShadAppBuilder(child: child!),
+            routerConfig: router,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Requests (1)'), findsOneWidget);
+    expect(find.textContaining('UT-REQUEST'), findsOneWidget);
+    await tester.tap(find.byType(ListTile).first);
+    await tester.pumpAndSettle();
+    expect(find.byType(DriverRequestScreen), findsOneWidget);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Active (1)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('UT-ACTIVE'), findsOneWidget);
+
+    await tester.tap(find.text('History (1)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('UT-HISTORY'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('trip controls display the next server-backed status action', (
     tester,
   ) async {
@@ -350,6 +405,10 @@ GoRouter _testRouter({String initialLocation = '/'}) => GoRouter(
       builder: (context, state) => const DriverDashboardScreen(),
     ),
     GoRoute(
+      path: '/driver/orders',
+      builder: (context, state) => const DriverOrdersScreen(),
+    ),
+    GoRoute(
       path: '/driver/request/:id',
       builder: (context, state) =>
           DriverRequestScreen(orderId: state.pathParameters['id']!),
@@ -374,4 +433,23 @@ GoRouter _testRouter({String initialLocation = '/'}) => GoRouter(
       builder: (context, state) => const DriverDashboardScreen(),
     ),
   ],
+);
+
+DriverOrder _order({
+  required String id,
+  required String reference,
+  required String status,
+  bool isAvailable = false,
+}) => DriverOrder(
+  id: id,
+  reference: reference,
+  service: 'Water tanker',
+  location: 'Plot 14, Whitefield',
+  status: status,
+  amountPaise: 145000,
+  isAvailable: isAvailable,
+  offerId: isAvailable ? 'offer-$id' : null,
+  offerExpiresAt: isAvailable
+      ? DateTime.now().add(const Duration(minutes: 1))
+      : null,
 );

@@ -26,6 +26,7 @@ class VendorDashboardScreen extends ConsumerStatefulWidget {
 
 class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
   int _tab = 0;
+  int _orderLifecycleTab = 0;
   String? _actionError;
   bool _saving = false;
   io.Socket? _socket;
@@ -66,6 +67,10 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
         (_) => ref.invalidate(vendorDashboardProvider),
       )
       ..on('vendor.order.taken', (_) => ref.invalidate(vendorDashboardProvider))
+      ..on(
+        'vendor.order.declined',
+        (_) => ref.invalidate(vendorDashboardProvider),
+      )
       ..on('booking.updated', (_) => ref.invalidate(vendorDashboardProvider))
       ..on(
         'driver.access_issue.created',
@@ -392,17 +397,66 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
   }
 
   Widget _ordersTab(VendorDashboard data) {
+    const lifecycleTabs = ['Offers', 'In progress', 'Completed', 'Closed'];
+    final counts = [
+      data.orders
+          .where((order) => {'Available', 'Assigned'}.contains(order.status))
+          .length,
+      data.orders
+          .where(
+            (order) =>
+                {'Accepted', 'En route', 'Arrived'}.contains(order.status),
+          )
+          .length,
+      data.orders.where((order) => order.status == 'Delivered').length,
+      data.orders
+          .where((order) => {'Rejected', 'Unavailable'}.contains(order.status))
+          .length,
+    ];
+    final lifecycleOrders = data.orders
+        .where((order) {
+          return switch (_orderLifecycleTab) {
+            0 => {'Available', 'Assigned'}.contains(order.status),
+            1 => {'Accepted', 'En route', 'Arrived'}.contains(order.status),
+            2 => order.status == 'Delivered',
+            _ => {'Rejected', 'Unavailable'}.contains(order.status),
+          };
+        })
+        .toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader('Orders', onTap: () {}),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (var index = 0; index < lifecycleTabs.length; index++)
+              ChoiceChip(
+                label: Text('${lifecycleTabs[index]} (${counts[index]})'),
+                selected: _orderLifecycleTab == index,
+                onSelected: (selected) {
+                  if (selected) setState(() => _orderLifecycleTab = index);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
         if (data.orders.isEmpty)
           const _EmptyState(
             title: 'No orders yet',
             subtitle: 'New delivery requests will appear here.',
           )
+        else if (lifecycleOrders.isEmpty)
+          _EmptyState(
+            title:
+                'No ${lifecycleTabs[_orderLifecycleTab].toLowerCase()} orders',
+            subtitle: _orderLifecycleTab == 0
+                ? 'New delivery offers will appear here.'
+                : 'Orders will appear here as their status changes.',
+          )
         else
-          ...data.orders.map((order) => _orderCard(data, order)),
+          ...lifecycleOrders.map((order) => _orderCard(data, order)),
       ],
     );
   }
@@ -488,6 +542,7 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
   }
 
   Widget _orderCard(VendorDashboard dashboard, VendorOrder order) {
+    final canAccept = {'Available', 'Assigned'}.contains(order.status);
     final isAvailable = order.status == 'Available';
     final nextAction = switch (order.status) {
       'Accepted' => 'Start trip',
@@ -575,7 +630,7 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
                 style: const TextStyle(color: AppColors.muted),
               ),
             ],
-            if (isAvailable || nextAction != null) ...[
+            if (canAccept || nextAction != null) ...[
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -591,12 +646,10 @@ class _VendorDashboardScreenState extends ConsumerState<VendorDashboardScreen> {
                     child: FilledButton(
                       onPressed: _saving
                           ? null
-                          : isAvailable
+                          : canAccept
                           ? () => _assignOrder(dashboard, order)
                           : () => _advanceOrder(order),
-                      child: Text(
-                        isAvailable ? 'Accept & assign' : nextAction!,
-                      ),
+                      child: Text(canAccept ? 'Accept & assign' : nextAction!),
                     ),
                   ),
                 ],

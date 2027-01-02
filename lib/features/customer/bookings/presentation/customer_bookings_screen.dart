@@ -25,18 +25,101 @@ class CustomerBookingsScreen extends ConsumerWidget {
               : 'Your bookings could not be loaded.',
           onRetry: () => ref.invalidate(customerOrdersProvider),
         ),
-        isEmpty: (items) => items.isEmpty,
-        emptyBuilder: () => const _EmptyBookings(),
-        dataBuilder: (items) => RefreshIndicator(
-          onRefresh: () => ref.refresh(customerOrdersProvider.future),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) => _BookingCard(order: items[index]),
-          ),
-        ),
+        dataBuilder: (items) {
+          const completedStatuses = {'delivered', 'completed'};
+          final activeBookings = items
+              .where((order) {
+                final status = order.status.toLowerCase();
+                return status != 'cancelled' &&
+                    !completedStatuses.contains(status);
+              })
+              .toList(growable: false);
+          final completedBookings = items
+              .where(
+                (order) =>
+                    completedStatuses.contains(order.status.toLowerCase()),
+              )
+              .toList(growable: false);
+          final cancelledBookings = items
+              .where((order) => order.status.toLowerCase() == 'cancelled')
+              .toList(growable: false);
+          return DefaultTabController(
+            length: 3,
+            child: Column(
+              children: [
+                TabBar(
+                  tabs: [
+                    Tab(text: 'Active (${activeBookings.length})'),
+                    Tab(text: 'Completed (${completedBookings.length})'),
+                    Tab(text: 'Cancelled (${cancelledBookings.length})'),
+                  ],
+                ),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _BookingsList(
+                        orders: activeBookings,
+                        emptyMessage: 'No active bookings.',
+                        onRefresh: () =>
+                            ref.refresh(customerOrdersProvider.future),
+                      ),
+                      _BookingsList(
+                        orders: completedBookings,
+                        emptyMessage: 'No completed bookings yet.',
+                        onRefresh: () =>
+                            ref.refresh(customerOrdersProvider.future),
+                      ),
+                      _BookingsList(
+                        orders: cancelledBookings,
+                        emptyMessage: 'No cancelled bookings.',
+                        onRefresh: () =>
+                            ref.refresh(customerOrdersProvider.future),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
+    );
+  }
+}
+
+class _BookingsList extends StatelessWidget {
+  const _BookingsList({
+    required this.orders,
+    required this.emptyMessage,
+    required this.onRefresh,
+  });
+
+  final List<CustomerOrder> orders;
+  final String emptyMessage;
+  final Future<void> Function() onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: orders.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.55,
+                  child: Center(child: Text(emptyMessage)),
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: orders.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              itemBuilder: (context, index) =>
+                  _BookingCard(order: orders[index]),
+            ),
     );
   }
 }
@@ -49,8 +132,10 @@ class _BookingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final date = order.scheduledFor;
-    final canCancel = const {'pending_vendor', 'vendor_assigned'}
-        .contains(order.status);
+    final canCancel = const {
+      'pending_vendor',
+      'vendor_assigned',
+    }.contains(order.status);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -171,15 +256,13 @@ class _BookingCard extends ConsumerWidget {
       await ref.read(customerRepositoryProvider).cancelBooking(order.id);
       ref.invalidate(customerOrdersProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Booking cancelled.')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Booking cancelled.')));
       }
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
@@ -220,43 +303,6 @@ class _BookingStatus extends StatelessWidget {
             fontSize: 11,
             fontWeight: FontWeight.w700,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyBookings extends StatelessWidget {
-  const _EmptyBookings();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              color: AppColors.teal400,
-              size: 44,
-            ),
-            SizedBox(height: 12),
-            Text(
-              'No bookings yet',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: 4),
-            Text(
-              'Your upcoming and past deliveries will appear here.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.muted),
-            ),
-          ],
         ),
       ),
     );

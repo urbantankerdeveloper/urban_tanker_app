@@ -293,6 +293,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(
+        path: '/driver/orders',
+        builder: (context, state) => const DriverOrdersScreen(),
+      ),
+      GoRoute(
         path: '/driver/request/:id',
         builder: (context, state) =>
             DriverRequestScreen(orderId: state.pathParameters['id']!),

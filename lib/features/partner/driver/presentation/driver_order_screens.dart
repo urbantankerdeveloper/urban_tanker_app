@@ -26,6 +26,166 @@ class DriverRequestScreen extends ConsumerStatefulWidget {
       _DriverRequestScreenState();
 }
 
+class DriverOrdersScreen extends ConsumerWidget {
+  const DriverOrdersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dashboard = ref.watch(driverDashboardProvider);
+    return Theme(
+      data: PartnerTheme.apply(Theme.of(context)),
+      child: Scaffold(
+        appBar: AppBar(title: const Text('My orders')),
+        body: dashboard.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_errorMessage(error), textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: () => ref.invalidate(driverDashboardProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          data: (value) => _orders(context, ref, value.orders),
+        ),
+      ),
+    );
+  }
+
+  Widget _orders(
+    BuildContext context,
+    WidgetRef ref,
+    List<DriverOrder> orders,
+  ) {
+    final requests = orders.where((order) => order.isAvailable).toList();
+    const activeStatuses = {
+      'vendor_assigned',
+      'accepted',
+      'en_route',
+      'arrived',
+    };
+    final active = orders
+        .where(
+          (order) =>
+              !order.isAvailable && activeStatuses.contains(order.status),
+        )
+        .toList();
+    final history = orders
+        .where(
+          (order) =>
+              !order.isAvailable && !activeStatuses.contains(order.status),
+        )
+        .toList();
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          TabBar(
+            tabs: [
+              Tab(text: 'Requests (${requests.length})'),
+              Tab(text: 'Active (${active.length})'),
+              Tab(text: 'History (${history.length})'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _DriverOrderList(
+                  orders: requests,
+                  emptyMessage: 'No delivery requests right now.',
+                  onRefresh: () => ref.refresh(driverDashboardProvider.future),
+                  onTap: (order) => _openOrder(context, order),
+                ),
+                _DriverOrderList(
+                  orders: active,
+                  emptyMessage: 'You have no active deliveries.',
+                  onRefresh: () => ref.refresh(driverDashboardProvider.future),
+                  onTap: (order) => _openOrder(context, order),
+                ),
+                _DriverOrderList(
+                  orders: history,
+                  emptyMessage:
+                      'Past deliveries and closed requests will appear here.',
+                  onRefresh: () => ref.refresh(driverDashboardProvider.future),
+                  onTap: (order) => _openOrder(context, order),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openOrder(BuildContext context, DriverOrder order) {
+    final route = order.isAvailable
+        ? '/driver/request/${order.id}'
+        : order.status == 'en_route' || order.status == 'arrived'
+        ? '/driver/trip/${order.id}'
+        : '/driver/assigned/${order.id}';
+    GoRouter.of(context).push<void>(route);
+  }
+}
+
+class _DriverOrderList extends StatelessWidget {
+  const _DriverOrderList({
+    required this.orders,
+    required this.emptyMessage,
+    required this.onRefresh,
+    required this.onTap,
+  });
+
+  final List<DriverOrder> orders;
+  final String emptyMessage;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<DriverOrder> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: orders.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.55,
+                  child: Center(child: Text(emptyMessage)),
+                ),
+              ],
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: orders.length,
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
+                final order = orders[index];
+                return Card(
+                  child: ListTile(
+                    title: Text(order.service),
+                    subtitle: Text(
+                      '${order.reference} · ${order.location}\n${order.status.replaceAll('_', ' ')}',
+                    ),
+                    isThreeLine: true,
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => onTap(order),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
 class _DriverRequestScreenState extends ConsumerState<DriverRequestScreen> {
   static const _tokens = PartnerThemeTokens.light;
   static const _rejectionReasons = [

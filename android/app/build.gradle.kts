@@ -12,6 +12,15 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+val localConfigProperties = Properties().apply {
+    listOf(
+        rootProject.file("../assets/config/runtime.env"),
+        rootProject.file("../.env"),
+    ).filter { it.isFile }.forEach { file ->
+        file.inputStream().use { load(it) }
+    }
+}
+
 android {
     namespace = "in.urbantanker.urban_tanker_app"
     compileSdk = flutter.compileSdkVersion
@@ -53,7 +62,9 @@ android {
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         manifestPlaceholders["googleMapsApiKey"] =
-            System.getenv("GOOGLE_MAPS_API_KEY") ?: ""
+            System.getenv("GOOGLE_MAPS_API_KEY")
+                ?.takeIf { it.isNotBlank() }
+                ?: localConfigProperties.getProperty("GOOGLE_MAPS_API_KEY", "")
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`

@@ -61,13 +61,24 @@ class AppMapCamera {
 
 class AppMapController {
   google.GoogleMapController? _googleController;
+  AppMapCamera? _pendingCamera;
 
   void _attachGoogle(google.GoogleMapController controller) {
     _googleController = controller;
+    final pendingCamera = _pendingCamera;
+    if (pendingCamera != null) {
+      _pendingCamera = null;
+      unawaited(moveTo(pendingCamera.center, zoom: pendingCamera.zoom));
+    }
   }
 
   Future<void> moveTo(AppMapPoint point, {double? zoom}) async {
-    await _googleController?.animateCamera(
+    final controller = _googleController;
+    if (controller == null) {
+      _pendingCamera = AppMapCamera(center: point, zoom: zoom ?? 15);
+      return;
+    }
+    await controller.animateCamera(
       google.CameraUpdate.newLatLngZoom(
         google.LatLng(point.latitude, point.longitude),
         zoom ?? 15,

@@ -52,6 +52,14 @@ void main() {
                 amountPaise: 200000,
                 status: 'delivered',
               ),
+              CustomerOrder(
+                id: 'cancelled-booking',
+                reference: 'UT-CANCELLED',
+                service: 'Sewage tanker',
+                location: 'Cancelled location',
+                amountPaise: 50000,
+                status: 'cancelled',
+              ),
             ],
           ),
         ],
@@ -60,8 +68,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Track Booking'), findsNWidgets(2));
+    expect(find.text('Track Booking'), findsOneWidget);
     expect(find.text('Cancel booking'), findsOneWidget);
+    expect(find.text('UT-CANCELLED'), findsNothing);
+    expect(find.text('UT-COMPLETED'), findsNothing);
+
+    await tester.tap(find.text('Completed (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('UT-COMPLETED'), findsOneWidget);
+    expect(find.text('UT-PENDING'), findsNothing);
+
+    await tester.tap(find.text('Cancelled (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('UT-CANCELLED'), findsOneWidget);
+    expect(find.text('UT-PENDING'), findsNothing);
+    expect(find.text('UT-COMPLETED'), findsNothing);
+    expect(find.text('Cancel booking'), findsNothing);
+
+    await tester.tap(find.text('Active (1)'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Track Booking').first);
     await tester.pumpAndSettle();
