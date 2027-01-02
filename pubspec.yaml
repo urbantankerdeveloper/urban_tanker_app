@@ -120,9 +120,9 @@ flutter_launcher_icons:
   android: true
   ios: true
   remove_alpha_ios: true
-  image_path: assets/brand/urban-tanker-app-icon.png
+  image_path: assets/brand/urban-tanker-launcher.png
   adaptive_icon_background: "#F1F5F9"
-  adaptive_icon_foreground: assets/brand/urban-tanker-app-icon.png
+  adaptive_icon_foreground: assets/brand/urban-tanker-adaptive-foreground.png
 
 flutter_native_splash:
   color: "#04464F"
