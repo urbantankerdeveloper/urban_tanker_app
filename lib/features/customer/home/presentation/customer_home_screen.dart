@@ -529,20 +529,17 @@ class _ActiveBookingCard extends StatelessWidget {
               ],
             ),
           ),
-          if (order.driverAssigned &&
-              order.status != 'delivered' &&
-              order.status != 'cancelled')
-            FilledButton(
-              onPressed: () => contextPushTracking(context, order),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                minimumSize: const Size(96, 56),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
+          FilledButton(
+            onPressed: () => contextPushTracking(context, order),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              minimumSize: const Size(96, 56),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
               ),
-              child: const Text('Track'),
             ),
+            child: const Text('Track Booking'),
+          ),
         ],
       ),
     );

@@ -122,16 +122,13 @@ class _BookingCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (order.driverAssigned &&
-                    order.status != 'delivered' &&
-                    order.status != 'cancelled')
-                  TextButton.icon(
-                    onPressed: () => context.push<void>(
-                      '/customer/tracking?id=${Uri.encodeComponent(order.id)}&reference=${Uri.encodeComponent(order.reference)}',
-                    ),
-                    icon: const Icon(Icons.my_location_outlined),
-                    label: const Text('Track'),
+                TextButton.icon(
+                  onPressed: () => context.push<void>(
+                    '/customer/tracking?id=${Uri.encodeComponent(order.id)}&reference=${Uri.encodeComponent(order.reference)}',
                   ),
+                  icon: const Icon(Icons.my_location_outlined),
+                  label: const Text('Track Booking'),
+                ),
               ],
             ),
           ],

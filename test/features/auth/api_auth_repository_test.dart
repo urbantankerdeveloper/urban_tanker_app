@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:urban_tanker_app/core/storage/session_token_store.dart';
 import 'package:urban_tanker_app/features/auth/data/api_auth_repository.dart';
 import 'package:urban_tanker_app/features/auth/domain/auth_repository.dart';
+import 'package:urban_tanker_app/features/auth/domain/entities/auth_result.dart';
 import 'package:urban_tanker_app/features/auth/domain/entities/auth_session.dart';
 
 void main() {
@@ -57,6 +58,67 @@ void main() {
       ),
       throwsA(isA<EmailVerificationRequiredException>()),
     );
+  });
+
+  test('admin MFA login verifies the challenge before saving a session', () async {
+    final requests = <RequestOptions>[];
+    final tokens = _MemoryTokenStore();
+    final dio = Dio(BaseOptions(baseUrl: 'https://api.example'))
+      ..httpClientAdapter = _StubAdapter((request) {
+        requests.add(request);
+        if (request.path == '/auth/login') {
+          return _jsonResponse({
+            'mfaRequired': true,
+            'challengeId': 'admin-mfa-challenge',
+            'emailHint': 'a***@example.com',
+            'expiresInSeconds': 600,
+          }, statusCode: 202);
+        }
+        return _jsonResponse({
+          'accessToken': 'admin-access',
+          'refreshToken': 'admin-refresh',
+          'user': {
+            'id': 'admin-1',
+            'name': 'Admin User',
+            'email': 'admin@example.com',
+            'role': 'admin',
+            'adminRole': 'super_admin',
+            'roles': ['admin'],
+          },
+        });
+      });
+    final repository = ApiAuthRepository(dio: dio, tokens: tokens);
+
+    final result = await repository.signInWithPassword(
+      identifier: 'admin@example.com',
+      password: 'password8',
+    );
+
+    expect(result, isA<AdminMfaRequired>());
+    final challenge = (result as AdminMfaRequired).challenge;
+    expect(challenge.challengeId, 'admin-mfa-challenge');
+    expect(challenge.emailHint, 'a***@example.com');
+    expect(challenge.expiresInSeconds, 600);
+    expect(tokens.accessToken, isNull);
+    expect(tokens.refreshToken, isNull);
+
+    final session = await repository.verifyAdminMfa(
+      challenge: challenge,
+      code: '123456',
+    );
+
+    expect(requests.map((request) => request.path), [
+      '/auth/login',
+      '/auth/email/admin-mfa/verify-otp',
+    ]);
+    expect(requests.last.data, {
+      'challengeId': 'admin-mfa-challenge',
+      'otp': '123456',
+    });
+    expect(session.role, UserRole.admin);
+    expect(session.adminRole, AdminRole.superAdmin);
+    expect(tokens.accessToken, 'admin-access');
+    expect(tokens.refreshToken, 'admin-refresh');
   });
 
   test(
