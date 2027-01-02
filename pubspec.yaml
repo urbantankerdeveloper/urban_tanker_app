@@ -126,10 +126,10 @@ flutter_launcher_icons:
 
 flutter_native_splash:
   color: "#04464F"
-  image: assets/brand/urban-tanker-app-icon.png
+  image: assets/brand/urban-tanker-splash-mark.png
   android_12:
     color: "#04464F"
-    image: assets/brand/urban-tanker-app-icon.png
+    image: assets/brand/urban-tanker-splash-mark.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:
